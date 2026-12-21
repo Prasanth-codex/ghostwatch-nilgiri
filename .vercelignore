@@ -1,0 +1,11 @@
+.claude
+scripts
+SETUP.md
+supabase/seed.sql
+supabase/schema.sql
+supabase/setup.sql
+
+ml
+server
+deploy
+build

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body data-auth="required">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <main class="home">
+      <section class="card card--blue home__stats" aria-labelledby="h-today">
+        <h2 id="h-today">Today at a glance</h2>
+        <div class="stats" id="stats"></div>
+      </section>
+
+      <section class="card card--green home__insights" aria-labelledby="h-insights">
+        <h2 id="h-insights">Insights</h2>
+        <ul class="bullets" id="insights"></ul>
+        <div class="home__links">
+          <a class="pill-link" href="analysis.html#p-clusters">Explore cluster map <span aria-hidden="true">→</span></a>
+          <a class="pill-link" href="analysis.html#p-audio">Listen to recordings <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="card card--white home__next" aria-labelledby="h-next">
+        <div class="card__head"><h2 id="h-next">Investigate next</h2><a class="more" href="analysis.html#p-queue">See all</a></div>
+        <div id="next"></div>
+      </section>
+
+      <section class="card card--blue home__recent" aria-labelledby="h-recent">
+        <div class="card__head"><h2 id="h-recent">Recent observations</h2><a class="more" href="analysis.html#p-results">See all</a></div>
+        <div class="minis" id="recent"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

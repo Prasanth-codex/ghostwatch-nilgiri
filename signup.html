@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request an account · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body>
+<main class="auth">
+  <div class="auth__photo" id="photo" style="background:#1a1d1a">
+    <div class="auth__mark">CAMERA TRAP CT-BT-01 · BANGITAPPAL<br>Infrared, no flash · 3-frame burst</div>
+    <div class="auth__caption" style="bottom:74px"><b>Indian gaur</b> <span style="font-style:italic">Bos gaurus</span> · confidence 0.89<br>2,210 m · 11.2310° N, 76.4705° E</div>
+  </div>
+
+  <section class="auth__panel">
+    <svg class="topo" id="topo" aria-hidden="true"></svg>
+    <div class="auth__head">
+      <a class="wordmark" href="login.html">Canopy<small>Biodiversity discovery · Western Ghats</small></a>
+      <span id="tt"></span>
+    </div>
+
+    <!-- step 1 -->
+    <form class="auth__form" id="s1" novalidate>
+      <span class="step">Step 1 of 2</span>
+      <h1>Request an account</h1>
+      <p class="lede">Accounts are reviewed by the station coordinator, usually within a day.</p>
+      <div class="field">
+        <label for="name">Full name</label>
+        <input class="input" id="name" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" autocomplete="email" placeholder="you@institute.org" required>
+        <span class="hint">Use your institution address if you have one.</span>
+      </div>
+      <div class="field">
+        <label for="pw">Password</label>
+        <input class="input" id="pw" type="password" autocomplete="new-password" aria-describedby="strength" required>
+        <span class="strength" id="strength" aria-live="polite">At least 10 characters. A short phrase works well.</span>
+      </div>
+      <span class="err" id="err1" hidden>Fill in all three fields to continue.</span>
+      <button class="btn btn--primary btn--lg" type="submit">Continue</button>
+      <p class="muted" style="margin:0;font-size:12.5px">Already have an account? <a class="btn-text" href="login.html">Sign in</a></p>
+    </form>
+
+    <!-- step 2 -->
+    <form class="auth__form" id="s2" hidden novalidate>
+      <span class="step">Step 2 of 2</span>
+      <h1>Your work in the field</h1>
+      <fieldset>
+        <legend>Role</legend>
+        <div class="radios">
+          <label><input type="radio" name="role" value="field" checked><span>Field researcher<small>Deploy recorders and camera traps, review detections</small></span></label>
+          <label><input type="radio" name="role" value="tax"><span>Taxonomist<small>Name clusters and confirm identifications</small></span></label>
+          <label><input type="radio" name="role" value="fd"><span>Forest department<small>Range-level reports and anomaly alerts</small></span></label>
+          <label><input type="radio" name="role" value="student"><span>Student<small>Read access, notes reviewed by a supervisor</small></span></label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="inst">Institution</label>
+        <input class="input" id="inst" placeholder="e.g. Keystone Foundation, NCF, Tamil Nadu Forest Department">
+      </div>
+      <div class="field">
+        <label for="region">Primary survey region</label>
+        <select class="select" id="region">
+          <option value="avalanche">Avalanche</option><option value="mukurthi">Mukurthi</option><option value="upperbhavani">Upper Bhavani</option><option value="doddabetta">Doddabetta</option><option value="bangitappal">Bangitappal</option><option value="western">Western Catchment</option>
+        </select>
+        <span class="hint">We use your region to show observations near you first.</span>
+      </div>
+      <label class="check"><input type="checkbox" id="agree"> <span>I agree to the <a class="btn-text" href="#">data-sharing agreement</a>. Locations of sensitive species stay hidden from public exports.</span></label>
+      <span class="err" id="err2" role="alert" hidden>Accept the data-sharing agreement to create your account.</span>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn--lg" type="button" id="back">Back</button>
+        <button class="btn btn--primary btn--lg" type="submit" style="flex:1">Create account</button>
+      </div>
+    </form>
+
+    <div class="auth__form" id="s3" hidden>
+      <span class="step">Almost there</span>
+      <h1>Check your email</h1>
+      <p class="lede" id="s3text"></p>
+      <p class="muted" style="margin:0;font-size:12.5px">The station coordinator approves new accounts, usually within a day. You can browse as soon as your email is confirmed.</p>
+      <a class="btn btn--lg" href="login.html">Back to sign in</a>
+    </div>
+
+    <div class="auth__foot">
+      <span>214 researchers across 11 institutions</span>
+      <span>Nilgiri Biosphere Reserve</span>
+    </div>
+  </section>
+</main>
+<script src="js/backend.js"></script>
+<script>
+  document.getElementById('photo').insertAdjacentHTML('afterbegin', Canopy.irSceneSVG());
+  document.getElementById('tt').innerHTML = Canopy.themeButton();
+  Canopy.topo(document.getElementById('topo'), 31, { w: 460, h: 380, levels: 18 });
+  const $ = (id) => document.getElementById(id);
+  $('pw').addEventListener('input', (e) => {
+    const v = e.target.value, el = $('strength');
+    if (!v) { el.textContent = 'At least 10 characters. A short phrase works well.'; return; }
+    let s = 0; if (v.length >= 10) s++; if (v.length >= 14) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+    const msg = v.length < 10 ? ['Too short', `${10 - v.length} more characters needed.`]
+      : s <= 2 ? ['Fair', 'Add a number or make it a longer phrase.'] : s <= 3 ? ['Good', 'This will do.'] : ['Strong', 'Hard to guess.'];
+    el.innerHTML = `<b>${msg[0]}.</b> ${msg[1]}`;
+  });
+  $('s1').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ok = $('name').value && $('email').value && $('pw').value.length >= 10;
+    $('err1').hidden = !!ok; if (!ok) return;
+    $('s1').hidden = true; $('s2').hidden = false; $('s2').querySelector('input').focus();
+  });
+  $('back').onclick = () => { $('s2').hidden = true; $('s1').hidden = false; };
+  const B = Canopy.backend;
+  if (!B.demo) B.getSession().then((x) => x && location.replace('dashboard.html'));
+  $('s2').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('err2');
+    if (!$('agree').checked) { err.textContent = 'Accept the data-sharing agreement to create your account.'; err.hidden = false; return; }
+    err.hidden = true;
+    if (B.demo) return location.href = 'dashboard.html';
+    const btn = $('s2').querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Creating account…';
+    try {
+      const res = await B.signUp($('email').value.trim(), $('pw').value, {
+        full_name: $('name').value.trim(), role: $('s2').role.value, institution: $('inst').value.trim(), region: $('region').value, agreed: true,
+      });
+      if (res.session) return location.replace('dashboard.html');
+      $('s2').hidden = true; $('s3').hidden = false;
+      $('s3text').textContent = `We sent a confirmation link to ${$('email').value.trim()}. Open it on this device to finish setting up.`;
+    } catch (ex) { err.textContent = B.explain(ex); err.hidden = false; btn.disabled = false; btn.textContent = 'Create account'; }
+  });
+</script>
+</body>
+</html>

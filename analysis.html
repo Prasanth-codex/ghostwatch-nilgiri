@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body data-auth="required">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <div class="filterbar" id="filterbar"></div>
+
+    <div class="page-head">
+      <div>
+        <div class="sc" style="font-size:11.5px;margin-bottom:6px" id="today"></div>
+        <h1>Explore <em>recordings, clusters and camera traps</em></h1>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="panel span-12 panel--figs" aria-label="Today at a glance">
+        <div class="figures" id="figures"></div>
+      </section>
+
+      <section class="panel span-7" id="p-results" aria-labelledby="h-results">
+        <div class="panel__head"><h2 id="h-results">To review</h2><span class="sub" id="results-sub"></span></div>
+        <div style="overflow-x:auto"><table class="tbl" id="idtable"></table></div>
+        <div class="tbl-foot"><span id="tbl-count"></span><span class="keys"><span><kbd>J</kbd> <kbd>K</kbd> move</span><span><kbd>N</kbd> noise</span><span><kbd>U</kbd> unknown</span><span><kbd>?</kbd> more</span></span></div>
+      </section>
+
+      <section class="panel span-5" id="p-conf" aria-labelledby="h-conf">
+        <div class="panel__head"><h2 id="h-conf">Why this prediction</h2><a class="more" id="conf-open" href="#">Open sheet</a></div>
+        <div id="conf"></div>
+      </section>
+
+      <section class="panel span-12" id="p-audio" aria-labelledby="h-audio">
+        <div class="panel__head"><h2 id="h-audio">Listen</h2><span class="sub" id="audio-sub"></span></div>
+        <div id="spectro"></div>
+      </section>
+
+      <section class="panel span-7" id="p-clusters" aria-labelledby="h-clusters">
+        <div class="panel__head"><h2 id="h-clusters">Unknown clusters</h2><span class="sub">Nearby dots sound or look alike · rust outlines have no species match</span></div>
+        <div class="scatter" id="scatter"></div>
+      </section>
+
+      <section class="panel span-5" id="p-queue" aria-labelledby="h-queue">
+        <div class="panel__head"><h2 id="h-queue">Investigate next</h2>
+          <div class="menu" id="export" style="margin-left:auto">
+            <button class="btn btn--sm" type="button" aria-haspopup="true" aria-expanded="false">Export</button>
+            <div class="menu__pop" role="menu">
+              <button type="button" role="menuitem" data-export="csv">CSV<small>Ranked list with reasons</small></button>
+              <button type="button" role="menuitem" data-export="pdf">PDF report<small>Ranked list with spectrograms</small></button>
+            </div>
+          </div>
+        </div>
+        <div class="qlist" id="queue"></div>
+      </section>
+
+      <section class="panel span-12" id="p-camera" aria-labelledby="h-camera">
+        <div class="panel__head"><h2 id="h-camera">Camera traps</h2><span class="sub" id="cam-sub"></span></div>
+        <div id="strip"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

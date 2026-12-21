@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body>
+<main class="auth">
+  <div class="auth__photo" id="photo">
+    <div class="auth__mark">NILGIRI BIOSPHERE RESERVE<br>Field station · season 2026–27</div>
+    <div class="auth__caption"><b>Mukurthi NP</b> · 2,450 m · 06:12 IST<br>11.2712° N, 76.5126° E · photo S. Menon</div>
+    <div class="auth__strip">
+      <canvas id="strip" aria-label="Spectrogram of a Nilgiri laughingthrush call"></canvas>
+      <div class="lbl"><span>Montecincla cachinnans · 2.1–3.4 kHz</span><span>MK-01 · 06:12:04–06:12:16</span></div>
+    </div>
+  </div>
+
+  <section class="auth__panel">
+    <svg class="topo" id="topo" aria-hidden="true"></svg>
+    <div class="auth__head">
+      <a class="wordmark" href="login.html">Canopy<small>Biodiversity discovery · Western Ghats</small></a>
+      <span id="tt"></span>
+    </div>
+
+    <form class="auth__form" id="form" novalidate>
+      <h1>Sign in to the field station</h1>
+      <p class="lede">Recordings, camera traps and unknown clusters from your survey sites.</p>
+      <div class="formmsg" id="msg" role="status" hidden></div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" autocomplete="username" placeholder="you@institute.org" required>
+      </div>
+      <div class="field">
+        <label for="pw">Password</label>
+        <input class="input" id="pw" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="auth__row">
+        <label class="check"><input type="checkbox" id="remember" checked> Remember this device</label>
+        <button class="btn-text" type="button" id="forgot">Forgot password</button>
+      </div>
+      <button class="btn btn--primary btn--lg" type="submit" id="submit">Sign in</button>
+      <div class="auth__or">or</div>
+      <button class="btn btn--lg" type="button" id="inst">Sign in with institution</button>
+      <div class="oauth" id="oauth" hidden></div>
+      <p class="muted" style="margin:4px 0 0;font-size:12.5px">New to Canopy? <a class="btn-text" href="signup.html">Request an account</a></p>
+    </form>
+
+    <div class="auth__foot">
+      <span>12,408 recordings processed this season</span>
+      <span>Last sync 06:42 IST</span>
+    </div>
+  </section>
+</main>
+<script src="js/backend.js"></script>
+<script>
+  document.getElementById('photo').insertAdjacentHTML('afterbegin', Canopy.landscapeSVG());
+  document.getElementById('tt').innerHTML = Canopy.themeButton();
+  Canopy.topo(document.getElementById('topo'), 12, { w: 460, h: 380, levels: 18 });
+  const rec = { duration: 12, fmax: 8, seed: 5, events: [
+    { kind: 'laugh', t0: .6, t1: 4.2, f0: 2.1, f1: 3.4 }, { kind: 'laugh', t0: 5.4, t1: 8.0, f0: 2.2, f1: 3.3 }, { kind: 'whistle', t0: 9.0, t1: 11.6, f0: 1.4, f1: 2.6 }], noise: [] };
+  const strip = document.getElementById('strip');
+  const draw = () => Canopy.Spec.draw(strip, rec, { mode: 'overlay', width: strip.clientWidth, height: 58, res: .6, gain: 2.6 });
+  draw(); addEventListener('resize', draw);
+  const B = Canopy.backend, $ = (id) => document.getElementById(id);
+  const next = new URLSearchParams(location.search).get('next') || 'dashboard.html';
+  const go = () => location.replace(/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'dashboard.html');
+  const say = (text, err) => { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('formmsg--err', !!err); };
+  if (B.demo) say('Demo mode: any email and password open the dashboard. Add your Supabase project in js/config.js to sign in for real.');
+  else B.getSession().then((s) => s && go());
+  const params = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
+  if (params.get('error_description')) say(params.get('error_description').replace(/\+/g, ' '), true);
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('email').value.trim(), pw = $('pw').value;
+    if (!email || !pw) return say('Enter your email and password to continue.', true);
+    if (B.demo) return go();
+    $('submit').disabled = true; $('submit').textContent = 'Signing in…'; say('');
+    try { await B.signIn(email, pw, $('remember').checked); go(); }
+    catch (err) { say(B.explain(err), true); $('submit').disabled = false; $('submit').textContent = 'Sign in'; }
+  });
+  $('forgot').onclick = async () => {
+    const email = $('email').value.trim();
+    if (!email) { say('Enter your email above first, then choose Forgot password.', true); $('email').focus(); return; }
+    if (B.demo) return say('Demo mode: password reset emails need a Supabase project.');
+    try { await B.resetPassword(email); say(`If ${email} has an account, a reset link is on its way. It expires in an hour.`); }
+    catch (err) { say(B.explain(err), true); }
+  };
+  const providers = (window.CANOPY_CONFIG.oauthProviders || []).filter((p) => ['google', 'azure'].includes(p));
+  $('inst').onclick = () => {
+    if (B.demo) return go();
+    if (!providers.length) return say('Institution sign-in isn’t set up for this field station yet. Use your email and password, or ask the station coordinator.', true);
+    if (providers.length === 1) return B.oauth(providers[0]).catch((err) => say(B.explain(err), true));
+    $('inst').hidden = true; $('oauth').hidden = false;
+  };
+  $('oauth').innerHTML = providers.map((p) => `<button class="btn" type="button" data-p="${p}">${p === 'google' ? 'Google Workspace' : 'Microsoft 365'}</button>`).join('');
+  $('oauth').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => B.oauth(b.dataset.p).catch((err) => say(B.explain(err), true))));
+</script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observation · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body data-auth="required">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="sheetpage" id="sheet"></main>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/backend.js"></script>
+<script>
+Canopy.ready.then(function () {
+  const C = Canopy, D = CANOPY, B = Canopy.backend, $ = (s) => document.querySelector(s);
+  const id = new URLSearchParams(location.search).get('id') || 'OBS-1219-0415';
+  const o = C.obsById(id) || C.obsById('OBS-1219-0415');
+  const idx = D.OBS.indexOf(o), prev = D.OBS[idx - 1], next = D.OBS[idx + 1];
+  const s = C.sp(o.sp), site = D.SITES[o.site], rec = o.rec ? D.REC[o.rec] : null, frame = o.frame ? D.FRAMES[o.frame] : null;
+  document.title = `${o.id} · ${s.common} · Canopy`;
+
+  C.mountShell('recordings', `
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="dashboard.html">Dashboard</a><span>/</span><a href="analysis.html#p-results">Identifications</a><span>/</span><b>${o.id}</b></nav>
+    <label class="search">${C.icon('search')}<span class="visually-hidden">Search</span><input class="input" type="search" placeholder="Species, cluster ID, recorder, observation…"></label>
+    <span class="sync">${C.icon('sync')} ${B.demo ? 'Demo data' : 'Live · Supabase'}</span>`);
+
+  const weather = { avalanche: '9°C · RH 94% · light drizzle 06:14–06:15 · wind 2 m/s W', mukurthi: '6°C · RH 88% · clear · wind 4 m/s SW', upperbhavani: '11°C · RH 97% · rain 4.2 mm overnight', doddabetta: '5°C · RH 82% · clear', bangitappal: '8°C · RH 95% · mist' }[o.site] || '—';
+  const lat = site.lat.toFixed(4), lon = site.lon.toFixed(4);
+  const det = o.status === 'unknown' ? `? ${s.common}` : s.sci;
+
+  $('#sheet').innerHTML = `
+  <article class="specimen">
+    <svg class="topo" id="topo" aria-hidden="true"></svg>
+    <header class="specimen__head">
+      <div>
+        <div class="acc">CANOPY FIELD STATION · NILGIRI BIOSPHERE · OBSERVATION SHEET · ${o.id}</div>
+        <h1>${C.sil(s.sil)}${C.esc(s.common)}</h1>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="sci">${C.esc(s.sci)}</span>${C.tag(o.status)}${C.conf(o.conf, o.status)}${o.cluster ? `<a class="btn-text mono" style="font-size:12px" href="analysis.html#p-clusters">cluster ${o.cluster}</a>` : ''}</div>
+      </div>
+      <div class="nav">
+        <a class="btn btn--sm" ${prev ? `href="observation.html?id=${prev.id}"` : 'aria-disabled="true"'} title="Previous (K)">${C.icon('left')}Newer</a>
+        <a class="btn btn--sm" ${next ? `href="observation.html?id=${next.id}"` : 'aria-disabled="true"'} title="Next (J)">Older${C.icon('right')}</a>
+      </div>
+    </header>
+
+    <div class="specimen__grid">
+      <section class="left">
+        <div class="panel__head"><h2>Acoustic signal</h2><span class="sub">${rec ? rec.id : ''}</span></div>
+        <div id="spec">${rec ? '' : `<div class="empty"><p>No audio for this observation. ${site.recorders.length ? `Recorder ${site.recorders[0]} was more than 300 m away.` : `${site.name} has no acoustic recorder yet.`} The prediction below uses the image and habitat only.</p></div>`}</div>
+      </section>
+      <section>
+        <div class="label-block">
+          <header><div class="t">Canopy · Nilgiri Biosphere Reserve</div><div class="s">Det. ${C.esc(det)}</div></header>
+          <dl>
+            <dt>Site</dt><dd>${site.name}</dd>
+            <dt>Coordinates</dt><dd>${lat}° N, ${lon}° E</dd>
+            <dt>Elevation</dt><dd>${site.elev.toLocaleString('en-IN')} m</dd>
+            <dt>Habitat</dt><dd>${site.habitat}</dd>
+            <dt>Date, time</dt><dd>${o.date} 2026 · ${o.time} IST</dd>
+            <dt>Weather</dt><dd>${weather}</dd>
+            <dt>Recorder</dt><dd>${rec ? `${rec.recorder} · ${rec.device} · ${rec.sr}` : '—'}</dd>
+            <dt>Camera</dt><dd>${frame ? `${frame.cam} · ${frame.scene === 'ir' ? 'IR, no flash' : 'daylight'}` : '—'}</dd>
+            <dt>Model</dt><dd>canopy-ghats v3.2 · 14 Dec 2026</dd>
+          </dl>
+          <footer><span>Accession ${o.id.replace('OBS-', 'CNP-')}</span><span>Coll. auto · Rev. R. Iyer</span></footer>
+        </div>
+      </section>
+
+      <section class="left">
+        <div class="panel__head"><h2>Camera-trap frame</h2><span class="sub">${frame ? frame.id : ''}</span></div>
+        <div id="frame"></div>
+      </section>
+      <section>
+        <div class="panel__head"><h2>Prediction confidence</h2></div>
+        <div id="conf"></div>
+      </section>
+
+      <section class="full" style="border-bottom:0">
+        <div class="panel__head"><h2>Reviewer notes</h2><span class="sub"><span id="notes-n"></span> · visible to everyone on the ${site.name} team</span></div>
+        <div class="notes" id="notes"></div>
+        <form class="note-form" id="noteform">
+          <div class="who-l" style="font-size:12.5px"><b id="me-name">You</b><small>adding a note</small></div>
+          <div>
+            <label class="visually-hidden" for="note">Add a note</label>
+            <textarea class="textarea" id="note" placeholder="What did you hear or see? Mention site conditions, playback tests, or who should look next."></textarea>
+            <div class="acts">
+              <button class="btn btn--primary btn--sm" type="submit">Add note</button>
+              <span class="muted" style="font-size:12px;margin:0 6px">Decision:</span>
+              <button class="btn btn--sm" type="button" data-d="known">Confirm species</button>
+              <button class="btn btn--sm btn--rust" type="button" data-d="unknown">Mark possible unknown <kbd>U</kbd></button>
+              <button class="btn btn--sm" type="button" data-d="noise">Mark noise <kbd>N</kbd></button>
+              <button class="btn-text" type="button" data-d="second" style="font-size:12px">Ask for a second review</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  </article>`;
+
+  C.topo($('#topo'), 21, { w: 560, h: 300, levels: 16 });
+  let spec = null;
+  if (rec) spec = C.mountSpectro($('#spec'), rec, { height: 250, selected: o.ev, onSelectObs: (oid) => { if (oid !== o.id) location.href = `observation.html?id=${oid}`; } });
+  $('#frame').innerHTML = frame
+    ? `<div style="max-width:560px">${C.frameCard(frame, false)}</div>`
+    : `<div class="empty"><p class="missing" style="margin:0">${C.icon('eyeoff')}No image for this observation. ${site.cams.length ? `Camera ${site.cams[0]} had no trigger within ±60 s.` : 'No camera trap at this site.'}</p></div>`;
+  $('#frame').querySelector('[data-match]')?.addEventListener('click', (e) => { e.stopPropagation(); spec && spec.select(o.ev); $('#spec').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  C.renderConfidence($('#conf'), o);
+
+  const notes = [
+    ['A. Kurian', 'Forest department · 19 Dec 08:05', `Range staff walked the ${site.name} transect at 07:30. Heard laughingthrush groups; nothing that stood out by ear. Conditions as logged: <span class="mono">${weather.split(' · ')[0]}</span>.`],
+    ['S. Menon', 'Taxonomist · 19 Dec 09:40', o.cluster ? `Pitch shift is consistent across ${D.CLUSTERS[o.cluster].detections} detections, which argues against a recorder artefact. Want a directional recording before we name anything.` : o.status === 'known' ? `Agree with the model here. Spectral shape matches our reference set.` : o.conflict ? `Sources disagree and the frame is too blurred to settle it. Leaning on the call and habitat for now; I would not confirm without a second recording.` : `Not enough to confirm. Leaving this as ${C.STATUS[o.status].toLowerCase()} until someone listens on site.`],
+    ['R. Iyer', 'Field researcher · 19 Dec 10:12', `${site.cams.length ? `Moved <span class="mono">${site.cams[0]}</span> 20 m towards the shola so it covers the dawn perch.` : 'No camera here yet; requested one for the next deployment.'} Next card pull on 23 Dec.`],
+  ];
+  const drawNotes = () => {
+    $('#notes').innerHTML = notes.length ? notes.map(([w, m, t]) => `<div class="note"><div class="who-l"><b>${C.esc(w)}</b><small>${C.esc(m)}</small></div><p>${t}</p></div>`).join('')
+      : '<p class="muted" style="margin:0 0 12px;font-size:13px">No notes yet. Add what you heard or saw in the field, or who should look next.</p>';
+    $('#notes-n').textContent = `${notes.length} note${notes.length === 1 ? '' : 's'}`;
+  };
+  if (!B.demo) { notes.length = 0; B.notes(o.id).then((rows) => { rows.forEach((n) => notes.push([n.who, n.meta, C.esc(n.body)])); drawNotes(); }).catch((err) => C.toast(B.explain(err))); }
+  drawNotes();
+  const me = B.profile || {};
+  $('#me-name').textContent = me.full_name || 'You';
+  $('#noteform').onsubmit = async (e) => {
+    e.preventDefault(); const v = $('#note').value.trim(); if (!v) { $('#note').focus(); return; }
+    try { await B.addNote(o.id, v); } catch (err) { C.toast(B.explain(err)); return; }
+    notes.push([me.full_name || 'You', 'just now', C.esc(v)]); $('#note').value = ''; drawNotes(); C.toast(B.demo ? 'Note added (demo, not saved)' : 'Note added');
+  };
+  let current = o.status;
+  const decide = async (d) => {
+    if (d === 'second') { C.toast('Second review requested from S. Menon'); return; }
+    const before = current, paint = (x) => { document.querySelector('.specimen__head .tag').outerHTML = C.tag(x); current = x; };
+    paint(d);
+    try { await B.setStatus(o.id, d); } catch (err) { paint(before); C.toast(B.explain(err)); return; }
+    C.toast(`${o.id} marked as ${C.STATUS[d].toLowerCase()}${B.demo ? ' (demo, not saved)' : ''}`, { label: 'Undo', fn: () => { paint(before); B.setStatus(o.id, before).catch((err) => C.toast(B.explain(err))); } });
+  };
+  document.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => decide(b.dataset.d)));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, select')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'j' && next) location.href = `observation.html?id=${next.id}`;
+    else if (k === 'k' && prev) location.href = `observation.html?id=${prev.id}`;
+    else if (e.key === ' ' && spec && !e.target.closest('button, a')) { e.preventDefault(); spec.toggle(); }
+    else if (k === 'n') decide('noise');
+    else if (k === 'u') decide('unknown');
+    else if (e.key === '?') C.toggleSheet(true);
+    else if (e.key === 'Escape') C.toggleSheet(false);
+  });
+});
+</script>
+</body>
+</html>

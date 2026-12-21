@@ -1,0 +1,10 @@
+file,source,start_s,end_s,label,species_key,common_name,confidence
+african_elephants.jpg,image,,,loxodonta africana,loxodonta africana,african elephant,0.9955
+american_black_bear.jpg,image,,,ursus americanus,ursus americanus,american black bear,0.9899
+blank.jpg,image,,,blank,blank,blank,1
+blank2.jpg,image,,,blank,blank,blank,1
+domestic_cattle.jpg,image,,,bos taurus,bos taurus,domestic cattle,0.9998
+domestic_dog.jpg,image,,,canis familiaris,canis familiaris,domestic dog,0.9994
+human.jpg,image,,,homo sapiens,human,human,0.9333
+ocelot.jpg,image,,,leopardus pardalis,leopardus pardalis,ocelot,0.9936
+vehicle.jpg,image,,,vehicle,vehicle,vehicle,0.9774

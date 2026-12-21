@@ -1,0 +1,8 @@
+# Versions verified working together on 2026-12-20 (Windows 11, Python 3.11.9, RTX 4050).
+# Install PyTorch first from its CUDA index (see README section 9), then: pip install -r ml/requirements.txt
+# tensorflow 2.15 does NOT work here: it pins ml_dtypes 0.3, which breaks SpeciesNet's onnx dependency.
+speciesnet==5.0.6
+birdnetlib==0.18.1
+tensorflow==2.20.0
+librosa==0.11.0
+resampy==0.4.3

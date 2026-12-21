@@ -1,0 +1,13 @@
+# Same versions as ml/requirements.txt (verified together), plus the web service.
+# PyTorch is installed separately in the Dockerfile from its CPU index.
+speciesnet==5.0.6
+birdnetlib==0.18.1
+tensorflow==2.20.0
+librosa==0.11.0
+resampy==0.4.3
+fastapi==0.118.3
+uvicorn[standard]==0.37.0
+python-multipart
+requests
+joblib
+scikit-learn
