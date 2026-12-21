@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -59,6 +60,28 @@ def set_analysis_url(url):
     if n != 1:
         sys.exit('could not find analysisUrl in js/config.js')
     CONFIG.write_text(new, encoding='utf-8')
+
+
+def deploy():
+    """Deploy a copy of the project without its git history, using the Vercel login on this laptop.
+
+    Vercel otherwise refuses the deploy: the commits use GitHub's private noreply address, which it
+    cannot match to the project owner. Git-ignored files are left out of the copy."""
+    files = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard', '-z'], cwd=ROOT,
+                           capture_output=True, check=True).stdout.decode('utf-8').split('\0')
+    with tempfile.TemporaryDirectory(prefix='canopy-deploy-', ignore_cleanup_errors=True) as tmp:
+        for f in [*files, '.vercel/project.json']:   # project.json says which Vercel project this is
+            if f and (ROOT / f).is_file():
+                (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / f, Path(tmp) / f)
+        if not (Path(tmp) / '.vercel' / 'project.json').exists():
+            print('!! this folder is not linked to a Vercel project; run: vercel link')
+            return False
+        r = subprocess.run('vercel deploy --prod --yes', shell=True, cwd=tmp,
+                           capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if r.returncode != 0:
+        print(r.stdout[-1500:], r.stderr[-1500:])
+    return r.returncode == 0
 
 
 def main():
@@ -107,15 +130,13 @@ def main():
     print('js/config.js updated')
     if not a.no_deploy:
         print('redeploying https://canopy-nilgiri.vercel.app ...')
-        r = subprocess.run('vercel deploy --prod --yes', shell=True, cwd=ROOT,
-                           capture_output=True, text=True, encoding='utf-8', errors='replace')
-        if r.returncode != 0:
-            print(r.stdout[-1500:], r.stderr[-1500:])
-            print('!! deploy failed; the tunnel is still up. Fix and run: vercel deploy --prod --yes')
-        else:
+        if deploy():
             print('  deployed')
+        else:
+            print('!! deploy failed: the live site still uses the previous address, so uploads there are offline.')
+            print('   The tunnel is up. Fix the problem, then run this script again.')
 
-    print('\nLIVE. Uploads on https://canopy-nilgiri.vercel.app are analysed on this laptop.')
+    print('\nThe analysis service is running on this laptop.')
     print('Keep this window open. Press Ctrl-C to stop.\n')
     try:
         while all(p.poll() is None for p in procs):

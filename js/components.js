@@ -383,7 +383,7 @@
       <dl class="ev-rows">
         ${row('Audio', o.audio, 'No audio for this observation')}
         ${row('Image', o.image, 'No image for this observation')}
-        ${o.upload && o.habitat.text && o.habitat.conf == null ? `<div class="ev-row"><dt>Location</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span></dd></div>` : o.habitat.conf ? `<div class="ev-row"><dt>${o.upload ? 'Location' : 'Habitat'}</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span>${C.conf(o.habitat.conf, o.habitat.conf >= .75 ? 'known' : o.habitat.conf >= .5 ? 'ambiguous' : 'unknown', true)}</dd></div>` : row('Habitat', null, 'Not used for noise')}
+        ${o.upload && o.habitat.text && o.habitat.conf == null ? `<div class="ev-row"><dt>Location</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span></dd></div>` : (o.upload ? o.habitat.text : o.habitat.conf) ? `<div class="ev-row"><dt>${o.upload ? 'Location' : 'Habitat'}</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span>${C.conf(o.habitat.conf, o.habitat.conf >= .75 ? 'known' : o.habitat.conf >= .5 ? 'ambiguous' : 'unknown', true)}</dd></div>` : row('Habitat', null, 'Not used for noise')}
         <div class="ev-row ev-row--combined"><dt>${o.upload ? 'Result' : 'Combined'}</dt><dd><span class="pred"><span>${C.esc(s.common)}</span></span>${C.conf(o.conf, o.status, true)}</dd></div>
         ${opts.compact ? '' : `<div class="ev-row ev-row--unc"><dt>Uncertainty</dt><dd>${C.conf(o.uncertainty, 'noise', true)}</dd></div>`}
       </dl>
