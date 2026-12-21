@@ -7,7 +7,7 @@ Canopy.ready.then(function () {
   const hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
 
   C.mountShell('dashboard', `
-    <div class="hello"><h1>${hello}${first ? ', ' + C.esc(first) : ''}</h1><span class="muted">Nilgiri Biosphere · 19 Dec 2026</span></div>
+    <div class="hello"><h1>${hello}${first ? ', ' + C.esc(first) : ''}</h1><span class="muted">Nilgiri Biosphere · ${D.POINTS ? new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '19 Dec 2026'}</span></div>
     <label class="search">${C.icon('search')}<span class="visually-hidden">Search</span><input class="input" id="f-q" type="search" placeholder="Search species or observation…"></label>
     <button class="btn btn--primary btn--sm" type="button" data-upload="">${C.icon('upload')}Upload</button>`);
 
@@ -22,10 +22,10 @@ Canopy.ready.then(function () {
   /* today at a glance */
   const h = D.HEADLINE || { species_confirmed: 63, possible_unknowns: 5, noise_filtered: 4812, noise_share: 38.6, ambiguous: 127 };
   const stats = [
-    [h.species_confirmed, 'Species confirmed', 'var(--known)'],
+    [h.species_confirmed, D.POINTS ? 'Species recognised' : 'Species confirmed', 'var(--known)'],
     [h.possible_unknowns, 'Possible unknowns', 'var(--unknown)'],
     [h.ambiguous, 'Need a look', 'var(--ambig)'],
-    [Number(h.noise_filtered).toLocaleString('en-IN'), 'Noise filtered', 'var(--noise)'],
+    [Number(h.noise_filtered).toLocaleString('en-IN'), D.POINTS ? 'Noise or empty' : 'Noise filtered', 'var(--noise)'],
   ];
   $('#stats').innerHTML = stats.map(([n, l, c]) =>
     `<a class="stat" href="analysis.html#p-results" style="--c:${c}"><span class="n">${n}</span><span class="l">${l}</span></a>`).join('');
@@ -34,7 +34,7 @@ Canopy.ready.then(function () {
   const open = D.QUEUE.filter((q) => !['Confirmed', 'Dismissed'].includes(q.status));
   const top = open[0];
   const busiest = Object.values(D.CLUSTERS || {}).filter((c) => c.status !== 'Dismissed').sort((a, b) => b.detections - a.detections)[0];
-  const insights = [
+  const insights = D.INSIGHTS || [
     `${open.length} items are waiting for review`,
     busiest ? `${busiest.id} was heard ${busiest.detections} times at ${busiest.sites.length} sites` : null,
     `${h.noise_share}% of audio was rain, wind or traffic`,
@@ -43,7 +43,7 @@ Canopy.ready.then(function () {
 
   /* investigate next */
   $('#next').innerHTML = top
-    ? `<p class="next__title"><b>${C.esc(top.id)}</b> · ${C.esc(top.group)}</p>
+    ? `<p class="next__title"><b>${C.esc(top.name || top.id)}</b> · ${C.esc(top.group)}</p>
        <p class="next__why">${C.esc(top.reason)}</p>
        <a class="btn btn--sm" href="${top.kind === 'cluster' ? 'analysis.html#p-clusters' : 'observation.html?id=' + top.id}">Take a look</a>`
     : '<p class="muted">Nothing waiting. New clusters show up here as they recur.</p>';

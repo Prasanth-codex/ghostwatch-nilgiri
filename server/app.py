@@ -5,27 +5,34 @@ On Hugging Face Spaces it is started by the Dockerfile on port 7860.
 
     GET  /health   -> {"ok": true, "ready": bool, ...}
     POST /analyze  multipart: file, lat, lon, date (YYYY-MM-DD, optional), external (true/false)
+    POST /cluster  JSON: fingerprints from earlier /analyze answers -> groups and map positions
+
+Nothing is kept on the server: the browser holds its own results and sends the fingerprints back.
 
 Environment:
     ALLOWED_ORIGINS  comma-separated sites allowed to call this from a browser
                      (default: the Vercel site and localhost)
     CANOPY_AUDIO / CANOPY_IMAGES  set to 0 to switch a model off (saves memory)
 """
+import hashlib
 import os
 import sys
 import tempfile
 import threading
 import traceback
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'ml'))
 from engine import OOTY, Engine, kind_of, parse_date  # noqa: E402
+from evidence import taken_at  # noqa: E402
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 MAX_MB = {'audio': 200, 'image': 50}
 ORIGINS = [o.strip() for o in os.environ.get(
     'ALLOWED_ORIGINS',
@@ -60,7 +67,8 @@ def startup():
 @app.get('/')
 def index():
     return {'service': 'Canopy analysis', 'version': VERSION,
-            'endpoints': {'GET /health': 'readiness', 'POST /analyze': 'multipart: file, lat, lon, date, external'}}
+            'endpoints': {'GET /health': 'readiness', 'POST /analyze': 'multipart: file, lat, lon, date, external',
+                          'POST /cluster': 'JSON: {items: [{id, kind, embedding, unfamiliar, label}]}'}}
 
 
 @app.get('/health')
@@ -89,28 +97,51 @@ def analyze(file: UploadFile = File(...), lat: float = Form(OOTY[0]), lon: float
     suffix = Path(name).suffix.lower()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / f'upload{suffix}'
-        size = 0
+        size, sha = 0, hashlib.sha256()
         with open(path, 'wb') as out:
             while chunk := file.file.read(1024 * 1024):
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(413, f'{name} is larger than {MAX_MB[kind]} MB')
+                sha.update(chunk)
                 out.write(chunk)
         if size == 0:
             raise HTTPException(400, f'{name} is empty')
         if not state['ready'] and state['error']:
             raise HTTPException(503, f'models failed to load: {state["error"]}')
+        recorded = taken_at(name, path if kind == 'image' else None)
         try:
             with model_lock:
-                result = engine.analyze(path, lat, lon, when, external=external)
+                result = engine.analyze(path, lat, lon, when, external=external, evidence=True)
         except ValueError as e:  # bad or unreadable input
             raise HTTPException(422, f'{name}: {e}')
         except Exception as e:
             traceback.print_exc()
             raise HTTPException(500, f'{name}: analysis failed ({type(e).__name__}). '
                                      'The file may be corrupt or in an unusual format.')
-    result['file'] = name
+    result.update(file=name, sha256=sha.hexdigest(), recorded_at=recorded)
     return result
+
+
+class ClusterItem(BaseModel):
+    id: str = Field(max_length=40)
+    kind: Literal['audio', 'image']
+    embedding: str = Field(max_length=4000)
+    unfamiliar: bool
+    label: str = Field('', max_length=120)
+
+
+class ClusterRequest(BaseModel):
+    items: list[ClusterItem] = Field(max_length=1000)
+
+
+@app.post('/cluster')
+def cluster_uploads(req: ClusterRequest):
+    from cluster import cluster
+    try:
+        return cluster([i.model_dump() for i in req.items])
+    except ValueError as e:  # bad base64, or fingerprints of different lengths
+        raise HTTPException(422, f'a fingerprint could not be read ({e})')
 
 
 @app.get('/lookup')

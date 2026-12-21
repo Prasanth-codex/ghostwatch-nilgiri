@@ -17,12 +17,13 @@
     const name = P.full_name || 'Signed in';
     const me = { name, initials: name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?',
       line: [ROLE[P.role] || '', P.region && D.SITES[P.region] ? D.SITES[P.region].name : '', P.approved === false ? 'pending approval' : ''].filter(Boolean).join(' · ') };
+    const n = D.NAV || {};   // real counts when showing uploads
     const nav = [
       ['dashboard', 'Dashboard', 'dashboard', 'dashboard.html', ''],
-      ['recordings', 'Recordings', 'mic', 'analysis.html#p-audio', '1,284'],
-      ['camera', 'Camera Traps', 'camera', 'analysis.html#p-camera', '642'],
-      ['clusters', 'Unknown Clusters', 'cluster', 'analysis.html#p-clusters', '5', true],
-      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', '8'],
+      ['recordings', 'Recordings', 'mic', 'analysis.html#p-audio', n.recordings ?? '1,284'],
+      ['camera', 'Camera Traps', 'camera', 'analysis.html#p-camera', n.camera ?? '642'],
+      ['clusters', 'Unknown Clusters', 'cluster', 'analysis.html#p-clusters', n.clusters ?? '5', true],
+      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', n.queue ?? '8'],
       // Species Atlas and Reports are not built yet, so they are left out of the menu.
     ];
     document.getElementById('side').innerHTML = `
@@ -63,7 +64,9 @@
   /* ---------- upload dialog: analyse with the Canopy analysis service ---------- */
   const CFG = window.CANOPY_CONFIG || {};
   // the service's address: js/config.js, or the local one while developing on localhost
-  C.analysisUrl = (CFG.analysisUrl || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:7860' : '')).replace(/\/+$/, '');
+  // (on localhost, localStorage 'canopy-analysis' can point at a service under test)
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  C.analysisUrl = ((LOCAL && localStorage.getItem('canopy-analysis')) || CFG.analysisUrl || (LOCAL ? 'http://localhost:7860' : '')).replace(/\/+$/, '');
   const AUDIO_RE = /\.(wav|flac|mp3|ogg|m4a|aac|wma)$/i, IMAGE_RE = /\.(jpe?g|png|webp|bmp|tiff?)$/i;
   const LIMIT_MB = { audio: 200, image: 50 };
   const OTHER = { blank: 'Empty frame', human: 'Person', vehicle: 'Vehicle', noise: 'Noise only' };
@@ -99,9 +102,11 @@
     throw new Error('the analysis service is still starting; try again in a minute');
   };
 
+  C.fetchJSON = fetchJSON;
+
   const resultHTML = (r) => {
     const t = r.top;
-    if (!t) return `<div class="upres__head">${C.tag('unknown')}<b>Nothing recognised</b></div>`;
+    if (!t) return `<div class="upres__head">${C.tag(r.status === 'noise' ? 'noise' : 'unknown')}<b>${r.status === 'noise' ? 'No clear call' : 'Unidentified'}</b></div>${(r.notes || []).map((n) => `<div class="upres__note">${C.esc(n)}</div>`).join('')}`;
     const status = OTHER[r.status] ? 'noise' : r.status;
     const label = OTHER[r.status] || C.STATUS[status];
     const sci = t.scientific && t.scientific.toLowerCase() !== (t.common || '').toLowerCase() ? `<i>${C.esc(t.scientific)}</i>` : '';
@@ -136,7 +141,7 @@
       <label class="field"><span class="label">Recordings or camera-trap images</span><input class="input" style="padding-top:8px" type="file" name="files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,image/jpeg,image/png,image/webp" required>
         <span class="hint">WAV, FLAC, MP3 or OGG up to 200 MB each · JPEG, PNG or WebP up to 50 MB.
         ${canAnalyse ? 'Each file is identified by BirdNET (calls) or SpeciesNet (photos), then checked against GBIF records and Wikipedia.' : 'Analysis is not connected: set <code>analysisUrl</code> in <code>js/config.js</code>.'}
-        ${B.enabled ? '' : ' Files are analysed but not stored (demo mode, no database).'}</span></label>
+        ${C.uploads ? ' Results are kept in this browser only.' : ''}</span></label>
       <ul class="uplist uplist--results" aria-live="polite"></ul>
       <div style="display:flex;gap:8px"><button class="btn btn--primary" type="submit">${C.icon('upload')}${canAnalyse ? 'Analyse' : 'Upload'}</button><button class="btn" type="button" data-close-upload>Close</button></div>
     </form>`;
@@ -154,7 +159,7 @@
       list.innerHTML = files.map((f, i) => `<li data-i="${i}"><div class="upres__file"><span>${C.esc(f.name)}</span><span class="mono">${mb(f)} · waiting</span></div><div class="upres"></div></li>`).join('');
       const row = (i) => list.querySelector(`[data-i="${i}"]`);
       const say = (i, msg, bad) => { const m = row(i).querySelector('.mono'); m.textContent = `${mb(files[i])} · ${msg}`; m.classList.toggle('upres__err', !!bad); };
-      let ok = 0;
+      let ok = 0; const saved = [];
       try {
         if (canAnalyse) await serviceReady((n) => say(0, n ? `starting the analysis service… ${n * 3}s` : 'waking the analysis service…'));
         for (let i = 0; i < files.length; i++) {
@@ -170,11 +175,16 @@
               fd.append('file', f, f.name); fd.append('lat', s.lat); fd.append('lon', s.lon); fd.append('external', 'false');
               const r = await fetchJSON(`${C.analysisUrl}/analyze`, { method: 'POST', body: fd }, kind === 'audio' ? 600000 : 120000);
               say(i, 'analysed'); ok++;
+              let upId = null;
+              if (C.uploads) {
+                try { upId = await C.uploads.add(r, f, form.site.value, kind); saved.push(upId); }
+                catch (err) { say(i, 'analysed, but this browser could not keep the result', true); }
+              }
               const box = row(i).querySelector('.upres'); box.innerHTML = resultHTML(r);
               if (r.top && r.top.scientific && !OTHER[r.status]) {   // internet look-up afterwards, without blocking the next file
                 const ext = box.querySelector('.upres__ext'); ext.innerHTML = '<div class="upres__meta">Checking GBIF and Wikipedia…</div>';
                 fetchJSON(`${C.analysisUrl}/lookup?${new URLSearchParams({ name: r.top.scientific, lat: s.lat, lon: s.lon })}`, {}, 30000)
-                  .then((x) => { ext.innerHTML = extHTML(x); })
+                  .then((x) => { ext.innerHTML = extHTML(x); return upId && C.uploads.setExternal(upId, x); })
                   .catch((err) => { ext.innerHTML = `<div class="upres__meta">Internet look-up unavailable (${C.esc(err.message)}).</div>`; });
               }
             } catch (err) { say(i, err.message, true); continue; }
@@ -183,6 +193,15 @@
             const done = await B.upload(form.site.value, [f], (_, state, msg) => { if (state === 'failed') say(i, `analysed, not stored: ${msg || 'failed'}`, true); });
             if (done.length) { say(i, canAnalyse ? 'analysed and stored' : 'stored'); if (!canAnalyse) ok++; }
           }
+        }
+        if (saved.length) {
+          const li = document.createElement('li');
+          li.innerHTML = '<div class="upres__meta">Comparing with your other uploads…</div>'; list.appendChild(li);
+          let grouped = true;
+          try { await C.uploads.recluster(); } catch (err) { grouped = false; }
+          li.innerHTML = `<a class="btn btn--primary btn--sm" href="analysis.html" data-see-uploads>See on the dashboard</a>${grouped ? '' : '<div class="upres__note">Saved, but similar files could not be grouped just now.</div>'}`;
+          li.querySelector('a').onclick = (ev) => { ev.preventDefault(); C.uploads.show('uploads', `analysis.html?sel=${saved[saved.length - 1]}`); };
+          li.scrollIntoView({ block: 'nearest' });
         }
         C.toast(`${ok} of ${files.length} file${files.length > 1 ? 's' : ''} ${canAnalyse ? 'analysed' : 'uploaded'} for ${s.name}.`);
       } catch (err) {
@@ -202,14 +221,14 @@
     host.innerHTML = `
       <div class="spec">
         <div class="spec__meta">
-          <span><b>${rec.id}</b></span><span>${site.name} · recorder ${rec.recorder} (${rec.device})</span>
+          <span><b>${rec.id}</b></span><span>${site.name} · ${rec.image ? 'file' : 'recorder'} ${rec.recorder} (${rec.device})</span>
           <span>${rec.date} · ${C.fmtClock(start, 0)}–${C.fmtClock(start, rec.duration)} IST</span><span>${rec.sr} · 0–${rec.fmax} kHz</span>
         </div>
         <div class="spec__frame">
           <div class="spec__yaxis" style="--h:${H}px"></div>
           <div class="spec__scroll"><div class="spec__inner">
             <canvas class="spec__wave" aria-hidden="true"></canvas>
-            <div class="spec__plot" style="height:${H}px"><canvas class="spec__img" role="img" aria-label="Spectrogram of ${rec.id} with detected calls boxed"></canvas><div class="spec__overlay"></div><div class="spec__playhead" style="left:0"></div></div>
+            <div class="spec__plot" style="height:${H}px"><canvas class="spec__img" role="img" aria-label="${rec.image ? 'Real spectrogram' : 'Illustrated spectrogram'} of ${rec.id} with detected calls boxed"></canvas><div class="spec__overlay"></div><div class="spec__playhead" style="left:0"></div></div>
             <div class="spec__xaxis"></div>
           </div></div>
         </div>
@@ -217,7 +236,7 @@
           <button class="btn btn--icon" type="button" data-play aria-label="Play recording" title="Play (Space)">${C.icon('play')}</button>
           <span class="spec__time" aria-live="off">00:00.0 / 00:${String(rec.duration).padStart(2, '0')}.0</span>
           <span class="spec__zoom"><button class="btn btn--icon btn--sm" type="button" data-zoom="-1" aria-label="Zoom out">${C.icon('zoomOut')}</button><span class="lvl">1×</span><button class="btn btn--icon btn--sm" type="button" data-zoom="1" aria-label="Zoom in">${C.icon('zoomIn')}</button></span>
-          <label class="switch"><input type="checkbox" checked data-noise> Show noise</label>
+          <label class="switch" ${rec.image ? 'hidden' : ''}><input type="checkbox" checked data-noise> Show noise</label>
           <span class="spec__legend" ${opts.legend === false ? 'hidden' : ''}>
             <span><i style="--c:var(--known)"></i>Known</span><span><i style="--c:#7C3AED"></i>Overlapping</span>
             <span><i style="--c:var(--unknown)"></i>Possible unknown</span><span><i style="--c:var(--ambig)"></i>Ambiguous</span><span><i class="hatch"></i>Noise</span>
@@ -241,7 +260,7 @@
         h += `<div class="nz ${n.band ? 'nz--band' : ''}" style="left:${pct(n.t0, rec.duration)};width:${pct(n.t1 - n.t0, rec.duration)};top:${pct(rec.fmax - n.f1, rec.fmax)};height:${pct(n.f1 - n.f0, rec.fmax)}"><span>${n.label}</span></div>`;
       });
       (rec.events || []).forEach((e) => {
-        const s = sp(e.sp), cls = e.tint === 2 ? 'box--t2' : 'box--' + e.status;
+        const s = e.label ? { common: e.label, sil: 'bird' } : sp(e.sp), cls = e.tint === 2 ? 'box--t2' : 'box--' + e.status;
         const pos = e.labelPos === 'below' ? 'box--below' : e.labelPos === 'right' ? 'box--right' : '';
         h += `<div class="box ${cls} ${pos} ${st.sel === e.id ? 'is-sel' : ''}" data-ev="${e.id}" ${e.obs ? `data-obs="${e.obs}"` : ''} title="${C.esc(s.common)} · ${e.conf.toFixed(2)}" style="left:${pct(e.t0, rec.duration)};width:${pct(e.t1 - e.t0, rec.duration)};top:${pct(rec.fmax - e.f1, rec.fmax)};height:${pct(e.f1 - e.f0, rec.fmax)}">
           <span class="box__lab">${C.sil(s.sil)}${C.esc(s.common)} <span>${e.conf.toFixed(2)}</span></span></div>`;
@@ -341,7 +360,7 @@
         <span class="muted">Image</span><span>${C.esc(o.image.label)}</span><span class="mono">${o.image.conf.toFixed(2)}</span></div></div>` : '';
     const tax = o.tax.map(([n, c], i) => {
       const q = n === '?';
-      return `${i ? '<em class="arr">→</em>' : ''}<span class="${q ? 'q' : c >= .8 ? 'sure' : ''}" title="confidence ${c.toFixed(2)}">${q ? '?' : n}<small>${q ? 'unknown sp.' : c.toFixed(2)}</small></span>`;
+      return `${i && !o.upload ? '<em class="arr">→</em>' : ''}<span class="${q ? 'q' : c >= .8 ? 'sure' : ''}" title="confidence ${c.toFixed(2)}">${q ? '?' : n}<small>${q ? 'unknown sp.' : c.toFixed(2)}</small></span>`;
     }).join('');
     let compare = '';
     if (o.whyNot && o.whyNot.thisF) {
@@ -364,13 +383,13 @@
       <dl class="ev-rows">
         ${row('Audio', o.audio, 'No audio for this observation')}
         ${row('Image', o.image, 'No image for this observation')}
-        ${o.habitat.conf ? `<div class="ev-row"><dt>Habitat</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span>${C.conf(o.habitat.conf, o.habitat.conf >= .75 ? 'known' : o.habitat.conf >= .5 ? 'ambiguous' : 'unknown', true)}</dd></div>` : row('Habitat', null, 'Not used for noise')}
-        <div class="ev-row ev-row--combined"><dt>Combined</dt><dd><span class="pred"><span>${C.esc(s.common)}</span></span>${C.conf(o.conf, o.status, true)}</dd></div>
+        ${o.upload && o.habitat.text && o.habitat.conf == null ? `<div class="ev-row"><dt>Location</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span></dd></div>` : o.habitat.conf ? `<div class="ev-row"><dt>${o.upload ? 'Location' : 'Habitat'}</dt><dd><span class="pred"><span>${C.esc(o.habitat.text)}</span></span>${C.conf(o.habitat.conf, o.habitat.conf >= .75 ? 'known' : o.habitat.conf >= .5 ? 'ambiguous' : 'unknown', true)}</dd></div>` : row('Habitat', null, 'Not used for noise')}
+        <div class="ev-row ev-row--combined"><dt>${o.upload ? 'Result' : 'Combined'}</dt><dd><span class="pred"><span>${C.esc(s.common)}</span></span>${C.conf(o.conf, o.status, true)}</dd></div>
         ${opts.compact ? '' : `<div class="ev-row ev-row--unc"><dt>Uncertainty</dt><dd>${C.conf(o.uncertainty, 'noise', true)}</dd></div>`}
       </dl>
       <p class="evid__explain">${o.explain}</p>
       ${opts.compact ? '' : compare}
-      <div><div class="sc" style="margin-bottom:6px;font-size:11.5px">How far the model is sure</div><div class="tax">${tax}</div></div>
+      ${o.tax.length ? `<div><div class="sc" style="margin-bottom:6px;font-size:11.5px">${o.upload ? 'What the model considered' : 'How far the model is sure'}</div><div class="tax">${tax}</div></div>` : ''}
     </div>`;
     if (!opts.compact && o.whyNot && o.whyNot.thisF) {
       const k = KIND[o.sp] || 'laugh', rk = KIND[o.whyNot.sp] || k;
@@ -399,6 +418,7 @@
      ========================================================================== */
   C.openCluster = (id, hooks = {}) => {
     const c = D.CLUSTERS[id]; if (!c) return;
+    const up = !!c.upload;
     let scrim = document.querySelector('.scrim'), dr = document.querySelector('.drawer');
     if (!dr) {
       scrim = document.createElement('div'); scrim.className = 'scrim';
@@ -408,7 +428,7 @@
     }
     const dismissed = c.status === 'Dismissed';
     const kind = c.taxa.startsWith('Amphibia') ? 'frog' : c.taxa.startsWith('Aves') ? 'laugh' : c.taxa.startsWith('Insecta') ? 'pipit' : 'whistle';
-    const [f0, f1] = c.freq.split(' ')[0].split('–').map(Number);
+    const [f0, f1] = up ? [0, 0] : c.freq.split(' ')[0].split('–').map(Number);
     dr.setAttribute('aria-label', `Cluster ${id}`);
     dr.innerHTML = `
       <div class="drawer__head">
@@ -418,28 +438,28 @@
       </div>
       <div class="drawer__body">
         <div>
-          <p style="margin:0 0 8px;font-family:var(--f-serif);font-size:17px;line-height:1.35">Probably <i>${C.esc(c.group)}</i> — ${c.level}-level confidence <span class="mono">${c.gconf.toFixed(2)}</span></p>
+          <p style="margin:0 0 8px;font-family:var(--f-serif);font-size:17px;line-height:1.35">${up ? `${c.detections} uploads that ${c.kind === 'audio' ? 'sound' : 'look'} alike. Average similarity <span class="mono">${c.gconf.toFixed(2)}</span>${c.guess ? `; the model’s closest guess is <i>${C.esc(c.guess)}</i>` : ''}` : `Probably <i>${C.esc(c.group)}</i> — ${c.level}-level confidence <span class="mono">${c.gconf.toFixed(2)}</span>`}</p>
           ${C.conf(c.gconf, c.gconf >= .6 ? 'unknown' : 'ambiguous', true)}
         </div>
         <div>
-          <div class="sc" style="margin-bottom:6px;font-size:11.5px">Sample spectrograms</div>
-          <div class="samples">${[0, 1, 2].map((i) => `<figure><canvas data-s="${i}"></canvas><figcaption>${['UB-02 · 04:52', 'BT-02 · 19:52', 'AV-03 · 22:15'][i]}</figcaption></figure>`).join('')}</div>
+          <div class="sc" style="margin-bottom:6px;font-size:11.5px">${up ? (c.kind === 'audio' ? 'Spectrograms' : 'Photos') : 'Sample spectrograms'}</div>
+          <div class="samples">${up ? c.samples.map((s) => `<figure><a href="observation.html?id=${s.id}"><img class="${c.kind === 'audio' ? 'is-spec' : ''}" src="${s.src}" alt=""></a><figcaption>${C.esc(s.cap)}</figcaption></figure>`).join('') : [0, 1, 2].map((i) => `<figure><canvas data-s="${i}"></canvas><figcaption>${['UB-02 · 04:52', 'BT-02 · 19:52', 'AV-03 · 22:15'][i]}</figcaption></figure>`).join('')}</div>
         </div>
-        <div>
+        <div ${up ? 'hidden' : ''}>
           <div class="sc" style="margin-bottom:6px;font-size:11.5px">Photos</div>
           <p class="missing" style="margin:0;align-items:flex-start">${C.icon('eyeoff')}<span>${C.esc(c.note)}</span></p>
         </div>
         <dl class="kv">
           <dt>Detections</dt><dd>${c.detections} times</dd>
           <dt>Sites</dt><dd>${c.sites.map((s) => D.SITES[s].name).join(', ')}</dd>
-          <dt>Active hours</dt><dd>${c.hours} IST</dd>
+          <dt>Active hours</dt><dd>${c.hours}${up ? '' : ' IST'}</dd>
           <dt>Frequency</dt><dd>${c.freq}</dd>
           <dt>First / last</dt><dd>${c.first} / ${c.last}</dd>
-          <dt>Nearest match</dt><dd><i style="font-family:var(--f-serif)">${C.esc(c.nearest[0])}</i> · similarity ${c.nearest[1].toFixed(2)}</dd>
+          <dt>Nearest ${up ? 'known upload' : 'match'}</dt><dd>${c.nearest ? `<i style="font-family:var(--f-serif)">${C.esc(c.nearest[0])}</i> · similarity ${c.nearest[1].toFixed(2)}` : 'No known species uploaded yet to compare with'}</dd>
         </dl>
         <div class="namebox" id="namebox">
           <label class="field"><span class="label">Provisional name</span><input class="input" id="pname" placeholder="e.g. Raorchestes sp. ‘Upper Bhavani’"></label>
-          <span class="hint muted" style="font-size:12px">Stays provisional until a taxonomist confirms it. Everyone on the queue sees the change.</span>
+          <span class="hint muted" style="font-size:12px">${up ? 'Saved in this browser with the files in this group.' : 'Stays provisional until a taxonomist confirms it. Everyone on the queue sees the change.'}</span>
           <div style="display:flex;gap:8px"><button class="btn btn--primary btn--sm" type="button" data-save>Save name</button><button class="btn btn--sm" type="button" data-cancel>Cancel</button></div>
         </div>
       </div>
@@ -459,7 +479,7 @@
     dr.querySelector('[data-save]').onclick = () => {
       const v = dr.querySelector('#pname').value.trim(); if (!v) { dr.querySelector('#pname').focus(); return; }
       const B = C.backend;
-      B.proposeName(id, v).then(() => { C.closeCluster(); C.toast(`Proposed “${C.esc(v)}” for ${id} · a taxonomist confirms it${B.demo ? ' (demo, not saved)' : ''}`); })
+      B.proposeName(id, v).then(() => { C.closeCluster(); hooks.onNamed && hooks.onNamed(); C.toast(up ? `Named ${id} “${C.esc(v)}” · saved in this browser` : `Proposed “${C.esc(v)}” for ${id} · a taxonomist confirms it${B.demo ? ' (demo, not saved)' : ''}`); })
         .catch((err) => C.toast(B.explain(err)));
     };
     dr.querySelector('[data-noise]').onclick = async () => {

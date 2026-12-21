@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build' / 'hf-space'
-ML_FILES = ['engine.py', 'external.py', 'labels.py', 'embed.py']
+ML_FILES = ['engine.py', 'external.py', 'labels.py', 'embed.py', 'evidence.py', 'cluster.py']
 
 
 def main():

@@ -75,6 +75,7 @@
     deer: '<path d="M5.6 9c2.4-1.3 8.2-1.6 12.8-1.1l3.2-2.4 2.7.3 2 2.4-.9 1.3-2.3-.3-1.6 2.6c-.4 1.4-1.2 2.1-2.2 2.4l-.4 4.6h-1.2l-.3-4.2c-2.1.2-4.5.2-6.6 0l-.9 4.2H8.8l-.2-4.4C7.2 13 6.6 12 6.3 10.8L5 12.4l-.4-.3z"/><path d="M22.3 5.6l-.8-3.6M21.9 3.8l-1.8-1.6M22.8 5.4l2.2-3.3M24.2 3.3l1.6-.3" stroke="currentColor" stroke-width=".9" fill="none"/>',
     cat: '<path d="M4 10.8c3-1.6 10.5-1.9 15-1.3l2.6-2.2 1.2 1.2 1.6-.9.9 2.5-1 1.4-2.3.6c-.6 1-1.5 1.6-2.6 1.8l-.5 3.7h-1.1l-.4-3.3c-2.6.2-5.2.2-7.6-.1l-.9 3.4H7.8l-.2-3.7C6 13.4 4.9 12.4 4 10.8z"/><path d="M4.4 11.3C2.6 11.6 1.4 13 1.6 15.2" stroke="currentColor" stroke-width="1" fill="none" stroke-linecap="round"/>',
     insect: '<ellipse cx="15" cy="11.5" rx="7" ry="2.6"/><circle cx="23" cy="10.4" r="1.8"/><path d="M24 9.2c2.2-3.6 4.6-5.4 7-6M9.6 12.6l-4.8 4.6M13 13.4l-.8 4.4M17 13.4l1.6 4M10.2 10.2C7.6 6 6 5.2 3.6 5" stroke="currentColor" stroke-width=".8" fill="none"/>',
+    paw: '<ellipse cx="16" cy="13" rx="4.6" ry="3.7"/><circle cx="9.6" cy="9.4" r="1.9"/><circle cx="13.4" cy="6" r="2"/><circle cx="18.6" cy="6" r="2"/><circle cx="22.4" cy="9.4" r="1.9"/>',
     noise: '<path d="M2 10.5c1.3-3.5 2.4 3.6 3.7 0s2.4-6.4 3.7-1.8 2.4 5.2 3.7 1.1 2.4-3.2 3.7-.4 2.4 3.8 3.7 1 2.4-1.8 3.7-.2 2.4 1.2 3.7.3"/>',
   };
   C.sil = (k, cls = '') => `<svg class="sil ${k === 'noise' ? 'sil--noise' : ''} ${cls}" viewBox="0 0 32 20" aria-hidden="true">${S[k] || S.bird}</svg>`;
@@ -266,7 +267,39 @@
   };
 
   /* draw into a canvas. mode: 'paper' (themed) | 'overlay' (white on transparent) */
+  /* an uploaded recording: the real spectrogram, waveform and sound instead of a drawing */
+  const real = {
+    draw(canvas, rec, opts) {
+      const cssW = opts.width || canvas.clientWidth || 600, cssH = opts.height || canvas.clientHeight || 200, dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr); canvas.style.height = cssH + 'px';
+      const paint = () => {
+        const ctx = canvas.getContext('2d');
+        ctx.filter = C.theme() === 'dark' ? 'invert(1) brightness(.92)' : 'none';
+        ctx.drawImage(rec._img, 0, 0, canvas.width, canvas.height);
+      };
+      if (rec._img && rec._img.complete) return paint();
+      rec._img = rec._img || new Image();
+      rec._img.addEventListener('load', paint, { once: true });
+      if (!rec._img.src) rec._img.src = rec.image;
+    },
+    wave(canvas, rec, opts) {
+      const cssW = opts.width || canvas.clientWidth, cssH = canvas.clientHeight || 40, dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext('2d'), n = rec.peaks.length; ctx.scale(dpr, dpr);
+      ctx.fillStyle = C.cssVar('--ink-2');
+      rec.peaks.forEach((v, i) => { const h = Math.max(1, v * (cssH - 4)); ctx.fillRect(i / n * cssW, (cssH - h) / 2, Math.max(1, cssW / n - .5), h); });
+    },
+    play(rec, from) {
+      if (!rec.blob) { C.toast('This recording was too large to keep in the browser, so it can’t be played back here.'); return { stop() {} }; }
+      const url = URL.createObjectURL(rec.blob), a = new Audio(url), at = rec.offset + from;
+      a.currentTime = at;
+      a.play().catch(() => C.toast('This browser can’t play that audio format.'));
+      return { ctx: { get currentTime() { return a.seeking || a.readyState < 2 ? at : a.currentTime; } }, start: at, from, stop() { a.pause(); URL.revokeObjectURL(url); } };
+    },
+  };
+
   Spec.draw = (canvas, rec, opts = {}) => {
+    if (rec.image) return real.draw(canvas, rec, opts);
     const cssW = opts.width || canvas.clientWidth || 600, cssH = opts.height || canvas.clientHeight || 200;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.max(60, Math.round(cssW * (opts.res || .5))), H = Math.max(40, Math.round(cssH * (opts.res || .5)));
@@ -292,6 +325,7 @@
 
   /* waveform from column energy */
   Spec.wave = (canvas, rec, opts = {}) => {
+    if (rec.image) return real.wave(canvas, rec, opts);
     const cssW = opts.width || canvas.clientWidth, cssH = canvas.clientHeight || 40;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
@@ -313,6 +347,7 @@
   /* Web Audio playback of the syllables (calls only; noise is silent by design) */
   let actx = null;
   Spec.play = (rec, from = 0) => {
+    if (rec.image) return real.play(rec, from);
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return { stop() {} }; }
     if (actx.state === 'suspended') actx.resume();
     const t0 = actx.currentTime + .05, nodes = [], master = actx.createGain();
@@ -388,7 +423,13 @@
   C.animal = animal;
 
   /* camera-trap frame (320×200) */
+  const photoSVG = (f) => {
+    const W = 320, H = 200, k = Math.min(W / f.pw, H / f.ph), w = f.pw * k, h = f.ph * k, x0 = (W - w) / 2, y0 = (H - h) / 2;
+    const boxes = (f.boxes || []).map((b) => `<rect x="${x0 + b[0] * w}" y="${y0 + b[1] * h}" width="${b[2] * w}" height="${b[3] * h}" fill="none" stroke="#fff" stroke-width="2.6"/><rect x="${x0 + b[0] * w}" y="${y0 + b[1] * h}" width="${b[2] * w}" height="${b[3] * h}" fill="none" stroke="${{ known: '#2563EB', unknown: '#B5562E', ambiguous: '#B98A1F', noise: '#6b6b66' }[f.status]}" stroke-width="1.5"/>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${C.esc('Uploaded photo: ' + f.label)}"><rect width="${W}" height="${H}" fill="#141614"/><image href="${f.photo}" x="${x0}" y="${y0}" width="${w}" height="${h}"/>${boxes}</svg>`;
+  };
   C.frameSVG = (f, uid) => {
+    if (f.photo) return photoSVG(f);
     const r = C.rng(f.seed || 3), W = 320, H = 200, id = 'f' + (uid || Math.floor(r() * 1e6));
     const ir = f.scene === 'ir';
     let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${C.esc(f.alt || 'Camera-trap frame')}">`;
@@ -444,75 +485,4 @@
     return s;
   };
 
-  /* login photograph: shola folds and grassland in mist (Mukurthi) */
-  C.landscapeSVG = () => {
-    const r = C.rng(42), W = 1100, H = 1300;
-    let s = `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Montane grassland with shola forest in the valley folds, under mist">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3c7bf"/><stop offset=".45" stop-color="#d9dbd4"/><stop offset="1" stop-color="#cfd2c8"/></linearGradient>
-      <filter id="mist" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="28"/></filter>
-      <filter id="soft"><feGaussianBlur stdDeviation="1.1"/></filter>
-      <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .16 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
-      <radialGradient id="vig" cx="50%" cy="42%" r="75%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".35"/></radialGradient>
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#sky)"/>`;
-    const layers = [
-      { yb: 430, amp: 40, f: [.004, .011], fill: '#b4b9ae', shola: '#9ea596', mist: .55 },
-      { yb: 560, amp: 60, f: [.005, .013], fill: '#9fa699', shola: '#7e877a', mist: .5 },
-      { yb: 700, amp: 80, f: [.0045, .012], fill: '#899283', shola: '#5f6a5d', mist: .42 },
-      { yb: 870, amp: 95, f: [.004, .01], fill: '#76806f', shola: '#46523f', mist: .3 },
-      { yb: 1080, amp: 120, f: [.0035, .009], fill: '#65705e', shola: '#333f31', mist: 0 },
-    ];
-    layers.forEach((L, li) => {
-      const pts = ridge(r, W, L.yb, L.amp, L.f[0], L.f[1]);
-      s += `<path d="${ridgePath(pts, W, H)}" fill="${L.fill}"/>`;
-      // shola sits in the folds: find local minima-ish (highest y) points and pack tree crowns below the ridge
-      for (let i = 2; i < pts.length - 2; i++) {
-        if (pts[i][1] > pts[i - 1][1] && pts[i][1] >= pts[i + 1][1]) {
-          const [x, y] = pts[i], sz = 3.5 + li * 2.2, depth = 26 + li * 26, spread = 40 + li * 30;
-          for (let k = 0; k < 10 + li * 6; k++) { const dx = (r() - .5) * spread * 2, dy = 6 + r() * depth * (1 - Math.abs(dx) / spread / 1.3); s += clump(r, x + dx, y + dy, sz, L.shola, 7); }
-        }
-      }
-      if (li >= 3) { // grass texture
-        let g = '';
-        for (let i = 0; i < 260 + li * 120; i++) {
-          const x = r() * W, yb = L.yb + 40 + r() * (H - L.yb), hh = 6 + r() * (10 + li * 6);
-          g += `M${x.toFixed(0)} ${yb.toFixed(0)}q${((r() - .5) * 4).toFixed(1)} ${(-hh / 2).toFixed(1)} ${((r() - .3) * 7).toFixed(1)} ${(-hh).toFixed(1)}`;
-        }
-        s += `<path d="${g}" stroke="${li === 4 ? '#525c4b' : '#68725f'}" stroke-width="${li === 4 ? 1.1 : .8}" fill="none" opacity=".7"/>`;
-      }
-      if (L.mist) s += `<rect x="-200" y="${L.yb - 30}" width="${W + 400}" height="${90 + li * 10}" fill="#eef0ea" opacity="${L.mist}" filter="url(#mist)"/>`;
-    });
-    // a lone shola tree in foreground, wind-pruned
-    s += `<path d="M802 1036 l3 -70 l5 0 l4 70z" fill="#2b3529"/>` + clump(r, 790, 962, 12, '#2e3a2d', 14) + clump(r, 820, 950, 12, '#2a3529', 12);
-    s += `<rect width="${W}" height="${H}" filter="url(#grain)" fill="#808080"/>`;
-    s += `<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
-    s += `<rect width="${W}" height="${H}" fill="#1f2937" opacity=".04"/></svg>`;
-    return s;
-  };
-
-  /* sign-up photograph: infrared camera-trap frame of a gaur at night */
-  C.irSceneSVG = () => {
-    const r = C.rng(19), W = 1100, H = 1300;
-    let s = `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Infrared camera-trap image of an Indian gaur at night">
-    <defs>
-      <radialGradient id="flash" cx="50%" cy="60%" r="65%"><stop offset="0" stop-color="#7b8278"/><stop offset=".6" stop-color="#3a3f39"/><stop offset="1" stop-color="#0d0f0d"/></radialGradient>
-      <filter id="g2" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .42 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
-      <filter id="sb"><feGaussianBlur stdDeviation="3.2"/></filter>
-    </defs>
-    <rect width="${W}" height="${H}" fill="url(#flash)"/>`;
-    // background shola trunks & foliage (bright in IR)
-    for (let i = 0; i < 9; i++) { const x = r() * W, w = 14 + r() * 30; s += `<path d="M${x} 0 L${x + w * .8} 0 L${x + w} ${520 + r() * 200} L${x - w * .2} ${560 + r() * 200}Z" fill="#2e332d" opacity=".9"/>`; }
-    for (let i = 0; i < 90; i++) s += clump(r, r() * W, 60 + r() * 520, 8 + r() * 14, i % 3 ? '#5a6158' : '#727a6f', 12);
-    s += `<path d="${ridgePath(ridge(r, W, 860, 30, .006, .02), W, H)}" fill="#545b52"/>`;
-    let g = '';
-    for (let i = 0; i < 900; i++) { const x = r() * W, yb = 820 + r() * 480, hh = 10 + r() * 34; g += `M${x.toFixed(0)} ${yb.toFixed(0)}q${((r() - .5) * 6).toFixed(1)} ${(-hh / 2).toFixed(1)} ${((r() - .4) * 12).toFixed(1)} ${(-hh).toFixed(1)}`; }
-    s += `<path d="${g}" stroke="#a3ab9f" stroke-width="1.3" fill="none" opacity=".55"/>`;
-    s += `<g filter="url(#sb)">${animal('quad', 230, 600, 640, 360, '#8e968b', { hump: true, horns: 'gaur', headLow: true, stout: true, eyes: '#ffffff', socks: '#dfe5da', dir: 1 })}</g>`;
-    s += `<rect width="${W}" height="${H}" filter="url(#g2)" fill="#808080"/>`;
-    s += `<rect y="${H - 54}" width="${W}" height="54" fill="#070807" opacity=".85"/>`;
-    s += `<text y="${H - 20}" font-family="IBM Plex Mono, monospace" font-size="22" fill="#e9e6dc" letter-spacing="1"><tspan x="120">CT-BT-01</tspan><tspan x="550" text-anchor="middle">19/12/2026  03:18:30</tspan><tspan x="${W - 120}" text-anchor="end">8°C  IR</tspan></text>`;
-    s += '</svg>';
-    return s;
-  };
 })();

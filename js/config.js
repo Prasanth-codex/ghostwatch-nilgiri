@@ -10,5 +10,5 @@ window.CANOPY_CONFIG = {
   oauthProviders: [],
   // Address of the Canopy analysis service (server/app.py), e.g. https://<user>-canopy-analysis.hf.space
   // Empty: uses http://localhost:7860 when the site itself runs on localhost, otherwise analysis is off.
-  analysisUrl: 'https://rehab-counters-tooth-second.trycloudflare.com',
+  analysisUrl: 'https://confident-institutes-draw-reliable.trycloudflare.com',
 };

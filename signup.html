@@ -15,16 +15,10 @@
 </head>
 <body>
 <main class="auth">
-  <div class="auth__photo" id="photo" style="background:#1a1d1a">
-    <div class="auth__mark">CAMERA TRAP CT-BT-01 · BANGITAPPAL<br>Infrared, no flash · 3-frame burst</div>
-    <div class="auth__caption" style="bottom:74px"><b>Indian gaur</b> <span style="font-style:italic">Bos gaurus</span> · confidence 0.89<br>2,210 m · 11.2310° N, 76.4705° E</div>
-  </div>
-
+  <span class="auth__theme" id="tt"></span>
   <section class="auth__panel">
-    <svg class="topo" id="topo" aria-hidden="true"></svg>
     <div class="auth__head">
       <a class="wordmark" href="login.html">Canopy<small>Biodiversity discovery · Western Ghats</small></a>
-      <span id="tt"></span>
     </div>
 
     <!-- step 1 -->
@@ -90,18 +84,11 @@
       <p class="muted" style="margin:0;font-size:12.5px">The station coordinator approves new accounts, usually within a day. You can browse as soon as your email is confirmed.</p>
       <a class="btn btn--lg" href="login.html">Back to sign in</a>
     </div>
-
-    <div class="auth__foot">
-      <span>214 researchers across 11 institutions</span>
-      <span>Nilgiri Biosphere Reserve</span>
-    </div>
   </section>
 </main>
 <script src="js/backend.js"></script>
 <script>
-  document.getElementById('photo').insertAdjacentHTML('afterbegin', Canopy.irSceneSVG());
   document.getElementById('tt').innerHTML = Canopy.themeButton();
-  Canopy.topo(document.getElementById('topo'), 31, { w: 460, h: 380, levels: 18 });
   const $ = (id) => document.getElementById(id);
   $('pw').addEventListener('input', (e) => {
     const v = e.target.value, el = $('strength');

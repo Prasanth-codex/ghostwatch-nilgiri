@@ -43,7 +43,7 @@ Canopy.ready.then(function () {
   document.addEventListener('click', (e) => { if (e.target.closest('[data-sync]')) C.toast('Recorder sync runs from the field app. Upload the SD card files here instead.'); });
   $('#export > button').textContent = 'Export';
   $('#export > button').insertAdjacentHTML('afterbegin', C.icon('download'));
-  $('#today').textContent = new Date('2026-12-19T12:00:00+05:30').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Nilgiri Biosphere';
+  $('#today').textContent = (D.POINTS ? new Date() : new Date('2026-12-19T12:00:00+05:30')).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · Nilgiri Biosphere';
 
   /* ---------- filter chips ---------- */
   function renderFilters() {
@@ -77,7 +77,7 @@ Canopy.ready.then(function () {
     const figs = filtered
       ? [['known', count('known'), 'Known', 'in this filter', 'var(--known)'], ['unknown', count('unknown'), 'Possible unknowns', 'in this filter', 'var(--unknown)'], ['ambiguous', count('ambiguous'), 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', count('noise'), 'Noise', 'filtered out', 'var(--noise)']]
       : (() => { const h = D.HEADLINE || { species_confirmed: 63, possible_unknowns: 5, noise_filtered: 4812, noise_share: 38.6, ambiguous: 127, observations_today: 412 };
-        return [['known', h.species_confirmed, 'Species confirmed', 'this season', 'var(--known)'], ['unknown', h.possible_unknowns, 'Possible unknowns', 'clusters to investigate', 'var(--unknown)'], ['ambiguous', h.ambiguous, 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', h.noise_filtered.toLocaleString('en-IN'), 'Noise filtered', `${h.noise_share}% of audio`, 'var(--noise)']]; })();
+        return [['known', h.species_confirmed, D.POINTS ? 'Species recognised' : 'Species confirmed', D.POINTS ? 'in your uploads' : 'this season', 'var(--known)'], ['unknown', h.possible_unknowns, 'Possible unknowns', D.POINTS ? 'groups and single files' : 'clusters to investigate', 'var(--unknown)'], ['ambiguous', h.ambiguous, 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', h.noise_filtered.toLocaleString('en-IN'), 'Noise filtered', D.POINTS ? 'no animal or no call' : `${h.noise_share}% of audio`, 'var(--noise)']]; })();
     $('#figures').innerHTML = figs.map(([s, n, l, d, c]) => `<button class="figure" type="button" ${s ? `data-status="${s}" aria-pressed="${st.status === s}"` : 'data-status=""'} style="--c:${c}" title="${s ? 'Filter by ' + l.toLowerCase() : 'Show all'}"><span class="n">${n}</span><span class="l">${l}</span><span class="d">${d}</span></button>`).join('');
     $('#figures').querySelectorAll('.figure').forEach((b) => (b.onclick = () => set({ status: b.dataset.status && st.status !== b.dataset.status ? b.dataset.status : null })));
 
@@ -168,7 +168,7 @@ Canopy.ready.then(function () {
       if (st.hour !== null && parseInt(f.time, 10) !== st.hour) return false;
       return true;
     });
-    $('#cam-sub').textContent = `${frames.filter((f) => f.match).length} matched with audio`;
+    $('#cam-sub').textContent = D.POINTS ? `${frames.length} uploaded` : `${frames.filter((f) => f.match).length} matched with audio`;
     if (st.modality === 'audio') { $('#strip').innerHTML = `<div class="empty"><p>Images are hidden by the modality filter.</p><div class="row"><button class="btn btn--sm" type="button" data-mod-both>Show both</button></div></div>`; $('[data-mod-both]').onclick = () => set({ modality: 'both' }); return; }
     if (!frames.length) {
       const name = st.site !== 'all' ? D.SITES[st.site].name : null;
@@ -186,7 +186,7 @@ Canopy.ready.then(function () {
      04 · Unknown clusters (embedding map)
      ========================================================================== */
   const W = 760, H = 430;
-  const pts = (() => {
+  const samplePts = D.POINTS ? null : (() => {
     const r = C.rng(99), out = [], siteKeys = ['avalanche', 'mukurthi', 'upperbhavani', 'bangitappal', 'doddabetta'];
     D.KNOWN_CLUSTERS.forEach(([spk, [cx, cy], n]) => { for (let i = 0; i < n; i++) out.push({ x: cx + C.gauss(r) * 3.6, y: cy + C.gauss(r) * 3.2, s: 'known', sp: spk, site: siteKeys[Math.floor(r() * 5)] }); });
     Object.values(D.CLUSTERS).forEach((c) => { for (let i = 0; i < c.n; i++) out.push({ x: c.center[0] + C.gauss(r) * 2.6, y: c.center[1] + C.gauss(r) * 2.4, s: c.status === 'Dismissed' ? 'noise' : 'unknown', cl: c.id, site: c.sites[Math.floor(r() * c.sites.length)] }); });
@@ -195,7 +195,7 @@ Canopy.ready.then(function () {
     return out.map((p) => ({ ...p, x: Math.max(2, Math.min(98, p.x)), y: Math.max(3, Math.min(97, p.y)) }));
   })();
   function renderScatter() {
-    const x = (v) => v / 100 * W, y = (v) => v / 100 * H;
+    const x = (v) => v / 100 * W, y = (v) => v / 100 * H, pts = D.POINTS || samplePts, big = D.POINTS ? 2.6 : 1;
     const col = { known: 'var(--lichen)', unknown: 'var(--unknown)', ambiguous: 'var(--ambig)', noise: 'var(--noise)' };
     const dim = (p) => (st.site !== 'all' && p.site !== st.site) || (st.status && p.s !== st.status) || (st.cluster && p.cl !== st.cluster) || (st.species && p.sp !== st.species);
     let g = '';
@@ -203,7 +203,7 @@ Canopy.ready.then(function () {
     for (let i = 1; i < 10; i++) g += `<line x1="${x(i * 10)}" y1="0" x2="${x(i * 10)}" y2="${H}" stroke="var(--rule-soft)" stroke-width=".5"/><line x1="0" y1="${y(i * 10)}" x2="${W}" y2="${y(i * 10)}" stroke="var(--rule-soft)" stroke-width=".5"/>`;
     pts.forEach((p) => {
       const k = p.s === 'known' ? (st.species === p.sp ? 'var(--known)' : col.known) : col[p.s];
-      g += `<circle class="dot" cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${p.s === 'unknown' ? 2.6 : 2.1}" fill="${k}" opacity="${dim(p) ? .12 : p.s === 'known' ? .85 : .9}"/>`;
+      g += `<circle class="dot" cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${(p.s === 'unknown' ? 2.6 : 2.1) * big}" ${p.id ? `data-pt="${p.id}" style="cursor:pointer"` : ''} fill="${k}" opacity="${dim(p) ? .12 : p.s === 'known' ? .85 : .9}">${p.title ? `<title>${C.esc(p.title)}</title>` : ''}</circle>`;
     });
     // known labels
     D.KNOWN_CLUSTERS.forEach(([spk, [cx, cy]]) => { g += `<text class="klabel" data-sp="${spk}" x="${x(cx) + 14}" y="${y(cy) - 12}">${C.esc(C.sp(spk).common)}</text>`; });
@@ -211,21 +211,25 @@ Canopy.ready.then(function () {
     // unknown hulls
     Object.values(D.CLUSTERS).forEach((c) => {
       const P = pts.filter((p) => p.cl === c.id).map((p) => [x(p.x), y(p.y)]);
-      const hull = d3.polygonHull(P); if (!hull) return;
+      if (!P.length) return;
+      // small groups of uploads: draw around a ring at each dot, so two or three dots still get an outline
+      const hull = d3.polygonHull(c.upload ? P.flatMap(([a, b]) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [a + 12 * Math.cos(k * Math.PI / 4), b + 12 * Math.sin(k * Math.PI / 4)])) : P); if (!hull) return;
       const [cx, cy] = d3.polygonCentroid(hull);
       const pad = hull.map(([hx, hy]) => { const dx = hx - cx, dy = hy - cy, d = Math.hypot(dx, dy) || 1; return [hx + dx / d * 9, hy + dy / d * 9]; });
       const line = d3.line().curve(d3.curveCatmullRomClosed.alpha(.6));
       const top = Math.min(...pad.map((p) => p[1]));
-      g += `<g class="hull ${c.status === 'Dismissed' ? 'is-dismissed' : ''} ${st.cluster === c.id ? 'is-sel' : ''}" data-cl="${c.id}" tabindex="0" role="button" aria-label="Cluster ${c.id}, ${c.group}"><path d="${line(pad)}"/><text x="${cx}" y="${top - 6}" text-anchor="middle">${c.id}</text></g>`;
+      g += `<g class="hull ${c.status === 'Dismissed' ? 'is-dismissed' : ''} ${st.cluster === c.id ? 'is-sel' : ''}" data-cl="${c.id}" tabindex="0" role="button" aria-label="Cluster ${c.id}, ${c.group}"><path d="${line(pad)}"/><text x="${cx}" y="${top - 6}" text-anchor="middle">${C.esc(c.name || c.id)}</text></g>`;
     });
     $('#scatter').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Embedding map: each dot is an observation">${g}</svg>`;
+    $('#scatter').querySelectorAll('[data-pt]').forEach((d) => (d.onclick = () => select(d.dataset.pt, { scroll: true })));
     $('#scatter').querySelectorAll('.hull').forEach((h) => { h.onclick = () => openCluster(h.dataset.cl); h.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCluster(h.dataset.cl); } }; });
     $('#scatter').querySelectorAll('.klabel').forEach((t) => (t.onclick = () => set({ species: st.species === t.dataset.sp ? null : t.dataset.sp })));
   }
   function openCluster(id) {
     C.openCluster(id, {
       onFilter: (cid) => { set({ cluster: cid, status: null }); document.getElementById('p-results').scrollIntoView({ behavior: 'smooth' }); },
-      onNoise: (cid) => B.setQueueStatus(cid, 'Dismissed'), onUndo: (cid) => B.setQueueStatus(cid, 'New').then(() => C.toast('Restored.')),
+      onNoise: (cid) => B.setQueueStatus(cid, 'Dismissed').then(() => set({})), onUndo: (cid) => B.setQueueStatus(cid, 'New').then(() => { set({}); C.toast('Restored.'); }),
+      onNamed: () => set({}),
     });
   }
 
@@ -241,9 +245,9 @@ Canopy.ready.then(function () {
       const stt = queueOverride[q.id] || q.status;
       return `<button type="button" class="qrow ${st.cluster === q.id || st.sel === q.id ? 'is-hl' : ''}" data-q="${q.id}" data-kind="${q.kind}">
         <span class="rank">${i + 1}</span>
-        <span class="qmain"><span class="qtop"><b class="qid ${q.kind === 'cluster' ? 'rust' : ''}">${q.id}</b><i>${C.esc(q.group)}</i></span><span class="reason">${C.esc(q.reason)}</span>
+        <span class="qmain"><span class="qtop"><b class="qid ${q.kind === 'cluster' ? 'rust' : ''}">${C.esc(q.name || q.id)}</b><i>${C.esc(q.group)}</i></span><span class="reason">${C.esc(q.reason)}</span>
           <span class="qmeta"><span class="rstat rstat--${rs(stt)}">${stt}</span>${q.who ? `<span>${q.who[1]}</span>` : '<span>Unassigned</span>'}</span></span>
-        <span class="qnov">${C.conf(q.novelty, q.novelty >= .6 ? 'unknown' : 'ambiguous')}<small>novelty</small></span></button>`;
+        <span class="qnov">${q.novelty == null ? '' : `${C.conf(q.novelty, q.novelty >= .6 ? 'unknown' : 'ambiguous')}<small>novelty</small>`}</span></button>`;
     }).join('');
     $('#queue').querySelectorAll('.qrow').forEach((b) => (b.onclick = () => {
       if (b.dataset.kind === 'cluster' && D.CLUSTERS[b.dataset.q]) openCluster(b.dataset.q);
@@ -257,9 +261,9 @@ Canopy.ready.then(function () {
     menu.classList.remove('open');
     if (b.dataset.export === 'csv') {
       const head = ['rank', 'id', 'likely_group', 'novelty', 'times_heard', 'sites', 'ecological_fit', 'status', 'reviewer', 'reason'];
-      const rows = D.QUEUE.filter((q) => st.site === 'all' || q.siteIds.includes(st.site)).map((q, i) => [i + 1, q.id, q.group, q.novelty, q.heard, q.sites, q.fit, queueOverride[q.id] || q.status, q.who ? q.who[1] : '', q.reason]);
+      const rows = D.QUEUE.filter((q) => st.site === 'all' || q.siteIds.includes(st.site)).map((q, i) => [i + 1, q.id, q.group, q.novelty ?? '', q.heard, q.sites, q.fit, queueOverride[q.id] || q.status, q.who ? q.who[1] : '', q.reason]);
       const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'canopy-investigation-priorities-2026-12-19.csv'; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `canopy-investigation-priorities-${D.POINTS ? new Date().toISOString().slice(0, 10) : '2026-12-19'}.csv`; a.click();
       C.toast(`Exported ${rows.length} rows as CSV`);
     } else C.toast('PDF report queued · 8 priorities, 4 pages. It will appear under Reports.');
   }));
@@ -278,7 +282,7 @@ Canopy.ready.then(function () {
       const revert = () => { if (prev) overrides[o.id] = prev; else delete overrides[o.id]; set({}); };
       overrides[o.id] = to; set({});
       B.setStatus(o.id, to).then(() => {
-        C.toast(`${o.id} marked as ${C.STATUS[to].toLowerCase()}${B.demo ? ' (demo, not saved)' : ''}`, { label: 'Undo', fn: () => { revert(); B.setStatus(o.id, before).catch((err) => C.toast(B.explain(err))); } });
+        C.toast(`${o.id} marked as ${C.STATUS[to].toLowerCase()}${o.upload ? ' · saved in this browser' : B.demo ? ' (demo, not saved)' : ''}`, { label: 'Undo', fn: () => { revert(); B.setStatus(o.id, before).catch((err) => C.toast(B.explain(err))); } });
       }).catch((err) => { revert(); C.toast(B.explain(err)); });
     }
     else if (e.key === 'Enter' && st.sel && !e.target.closest('button, a, [role=button]')) location.href = `observation.html?id=${st.sel}`;
@@ -287,6 +291,7 @@ Canopy.ready.then(function () {
   });
 
   /* ---------- wire up ---------- */
+  if (D.POINTS && D.OBS.length) st.sel = (D.OBS.find((o) => o.id === new URLSearchParams(location.search).get('sel')) || D.OBS[0]).id;
   subs.push(() => { const v = visible(); if (v.length && !v.some((o) => o.id === st.sel)) st.sel = v[0].id; renderFilters(); renderResults(); renderConf(); renderAudio(); renderCamera(); renderScatter(); renderQueue(); });
   renderFilters(); renderResults(); renderConf(); renderAudio(); renderCamera(); renderScatter(); renderQueue();
 });

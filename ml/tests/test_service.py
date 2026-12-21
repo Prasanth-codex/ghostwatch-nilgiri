@@ -142,6 +142,20 @@ class Service(unittest.TestCase):
         self.assertEqual((args[1], args[2], args[3].day, kwargs['external']), (11.29, 76.59, 19, False))
         self.assertEqual(r.json()['file'], 'clip.wav')
 
+    def test_cluster_over_http(self):
+        from evidence import pack
+        rng = np.random.default_rng(2)
+        v = rng.normal(size=64)
+        items = [{'id': f'u{i}', 'kind': 'audio', 'embedding': pack(v + rng.normal(scale=.2, size=64)), 'unfamiliar': True}
+                 for i in range(3)]
+        r = self.client.post('/cluster', json={'items': items})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['clusters'][0]['members'], ['u0', 'u1', 'u2'])
+        self.assertEqual(self.client.post('/cluster', json={'items': []}).json()['points'], [])
+        for bad in ('not base64!', pack(np.ones(9))):    # unreadable, or a different length from the others
+            r = self.client.post('/cluster', json={'items': [*items, {**items[0], 'id': 'x', 'embedding': bad}]})
+            self.assertEqual(r.status_code, 422, r.text)
+
     def test_cors_only_for_canopy(self):
         ok = self.client.options('/analyze', headers={'Origin': 'https://canopy-nilgiri.vercel.app',
                                                       'Access-Control-Request-Method': 'POST'})

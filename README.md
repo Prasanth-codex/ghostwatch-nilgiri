@@ -2,7 +2,7 @@
 
 > **Summary for reviewers**
 > Canopy is a working web platform plus an AI pipeline that turns acoustic-recorder clips and camera-trap photos from the Nilgiris into verified species observations.
-> Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The Canopy dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. The dashboard currently runs on a sample season; loading pipeline output into it is the next step.
+> Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The Canopy dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. Upload a recording or photo and it is analysed by the real models, appears on the dashboard with its own spectrogram or photo, and is grouped with similar unknowns. Until then the dashboard shows a clearly labelled sample season of invented data; the two are never mixed.
 > Every claim below points to the file that implements it.
 
 **Live demo:** https://canopy-nilgiri.vercel.app
@@ -60,6 +60,10 @@ Implemented in [`ml/`](ml/).
 | Noise and non-animal handling | Blank, human, vehicle and noise outcomes kept as their own labels, never forced into a species | [`ml/labels.py`](ml/labels.py), `NON_ANIMAL` |
 | Name harmonisation | Scientific names, common names, old synonyms (e.g. *Trochalopteron* → *Montecincla*) and Canopy IDs all map to one key | [`ml/labels.py`](ml/labels.py), `CANOPY_SPECIES`, `best_key` |
 | Nilgiri corrections | Adds back endemics BirdNET's location filter drops; reads BirdNET's Palani laughingthrush as the Nilgiri laughingthrush | [`ml/labels.py`](ml/labels.py), `ALWAYS_ALLOW`, `BIRDNET_PROXIES` |
+| Species not expected here | A confident match to a species outside the site's list is shown as **ambiguous, not expected here**, never as known | [`ml/engine.py`](ml/engine.py), `analyze` |
+| Is there a call at all? | Measures how far the loudest moment rises above the clip's own background, so static that BirdNET "recognises" is filtered as noise | [`ml/evidence.py`](ml/evidence.py), `contrast_db`, `is_tonal` |
+| Fingerprints | BirdNET embedding of the call (audio); ImageNet ResNet-50 embedding of the detected animal (photos) | [`ml/evidence.py`](ml/evidence.py), [`ml/embed.py`](ml/embed.py) |
+| Grouping unknowns | Average-linkage clustering on cosine distance. The number of groups is not fixed, and a file unlike the others stays on its own | [`ml/cluster.py`](ml/cluster.py) |
 | Scoring | File-level precision / recall / F1, per species, confidence cut-off sweep, top-1 accuracy, confusion list | [`ml/evaluate.py`](ml/evaluate.py) |
 
 **Why pretrained models instead of training from scratch:** no labelled Nilgiri data was available before evaluation. BirdNET and SpeciesNet are trained on millions of labelled examples and are already used by conservation organisations. Training from scratch in a hackathon would perform worse. The labelled evaluation data can later be used to fine-tune them (see [Roadmap](#11-roadmap)).
@@ -94,7 +98,8 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 **Pre-evaluation check on public sample files** (not the organisers' data, and not Nilgiri species):
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
-- **Automated tests:** 24 tests pass ([`ml/tests/test_pipeline.py`](ml/tests/test_pipeline.py)), covering corrupt, truncated and empty files, odd answer-key formats, path mismatches and clear error messages.
+- **Grouping cut-offs:** measured on the same few public files. Photos: altered copies of one photo 0.90-0.98 similar, different subjects at most 0.57, cut-off 0.70. Audio: same species 0.72-0.76, different species 0.52-0.73, cut-off 0.74. The audio figures come from only 7 clips and the gap is narrow, so audio grouping is provisional.
+- **Automated tests:** 55 tests ([`ml/tests/`](ml/tests/)), covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
 
 ## 5. Product features (with code evidence)
 
@@ -102,9 +107,10 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 |---|---|---|
 | **To review** | Filter predictions by status (known / ambiguous / unknown), source (audio / camera / both) and site | [`js/dashboard.js`](js/dashboard.js), `renderFilters`, `renderResults` |
 | **Why this prediction** | Explains each prediction's confidence across audio, image and habitat evidence | `renderConf` |
-| **Listen** | Spectrogram with detected calls boxed and noise regions (vehicle, rain, wind, insects) marked | `renderAudio` |
+| **Listen** | Uploads: the file's real spectrogram and sound, with BirdNET's detections boxed. Sample season: drawn spectrograms with example noise regions | `renderAudio` |
 | **Camera traps** | Frames with detection boxes. In the sample season, each frame is paired with the audio event recorded at the same moment (matching of new pipeline output by time is on the [Roadmap](#11-roadmap)) | `renderCamera`; `match` field in [`js/data.js`](js/data.js) |
-| **Unknown clusters** | Unidentified calls grouped on an embedding map with nearest known species and similarity | `renderScatter`; `clusters` table in [`supabase/schema.sql`](supabase/schema.sql) |
+| **Your uploads** | Real results on every panel: spectrogram, playback, photo with boxes, evidence, review status and notes. Kept only in the visitor's browser (IndexedDB) | [`js/uploads.js`](js/uploads.js) |
+| **Unknown clusters** | Uploads: groups and map positions computed from the files' fingerprints, with nearest known upload. Sample season: illustrative | [`ml/cluster.py`](ml/cluster.py), `renderScatter` |
 | **Investigate next** | Ranked queue of what most needs a human decision | `renderQueue`; `queue_items` table |
 | **Out-of-range flags** | Species detected outside known range; reviewers vote | `out_of_range` column, flag votes |
 | **Observation record** | Full evidence page per observation, with reviewer notes and status history (model verdict vs. reviewed verdict) | [`observation.html`](observation.html); `observations.model_status` / `status` |
@@ -149,10 +155,12 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
   - Nilgiri pipit: likely to be reported as Paddyfield pipit.
   - Wood pigeon: no stand-in.
 - **Location filter under-predicts endemics:** BirdNET's own species list for Ooty leaves out the Nilgiri flycatcher and the sholakilis, so the pipeline adds them back (`ALWAYS_ALLOW`).
-- **No uncertainty routing in the pipeline yet:** the pipeline outputs confidence scores. Sorting into known / ambiguous / unknown is shown in the dashboard with sample data.
+- **Audio and photos are not combined yet:** each upload is judged on its own file plus the location. The combined scores in the sample season are illustrative.
+- **One result per file:** a clip with several species shows all detections on the spectrogram but gets one status, from the best match.
+- **Uploads need the analysis service,** which runs on a laptop during demos. Saved results stay viewable when it is offline.
 - **Coarse camera labels:** SpeciesNet sometimes returns only a genus or family. These are kept at that level and never guessed down to a species.
 - **File-level scoring:** the evaluator scores whole files, not time segments within a clip.
-- **Prototype data:** without a connected database, the dashboard shows a sample season, not live field data.
+- **Prototype data:** without a connected database, the dashboard shows a sample season or the visitor's own uploads, not live field data.
 
 ## 9. How to run
 
@@ -185,14 +193,19 @@ index.html, login.html, signup.html, reset.html   sign-in flow
 dashboard.html, observation.html                  review dashboard and evidence pages
 js/backend.js      Supabase auth and data access
 js/dashboard.js    dashboard panels
+js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
 supabase/          schema with row-level security, seed data, one-shot setup
 scripts/           build-seed.mjs: generates seed SQL from js/data.js
 ml/predict.py      runs BirdNET and SpeciesNet over a folder
+ml/engine.py       analyses one uploaded file
+ml/evidence.py     spectrogram, call band, noise check, fingerprints
+ml/cluster.py      groups similar unknowns
+server/app.py      upload and clustering service (FastAPI)
 ml/evaluate.py     precision / recall / F1 against an answer key
 ml/labels.py       species name harmonisation and Nilgiri corrections
-ml/tests/          24 automated edge-case tests
+ml/tests/          55 automated tests
 ml/requirements.txt  pinned versions
 ```
 
@@ -201,7 +214,7 @@ ml/requirements.txt  pinned versions
 1. **Fine-tune** BirdNET and SpeciesNet on labelled Nilgiri data, starting with the species the evaluation shows are weakest.
 2. **Add a frog call classifier** for Western Ghats amphibians.
 3. **Learn from reviewers:** feed every human correction back as training data, so accuracy improves each season.
-4. **Load pipeline output straight into Canopy,** so predictions on new field data appear in the review queue automatically.
+4. **Share uploads between reviewers** by storing results in the database instead of one browser.
 5. **Match audio and camera detections by time and site,** so a call and a photo of the same animal support each other's confidence.
 
 ## Tech stack

@@ -101,14 +101,20 @@ def speciesnet_item(item, det_conf=0.2, raw=False):
     return found
 
 
-def allowed_species(lat, lon, date=None):
-    """BirdNET's species list for the location, plus Nilgiri endemics it under-predicts."""
+def area_scores(lat, lon, date=None):
+    """BirdNET's location model: {scientific name: how likely it is here, 0-1}."""
     import_birdnet()
     from birdnetlib.species import SpeciesList
     week = -1
     if date:
         week = min(48, (date.month - 1) * 4 + min(4, (date.day - 1) // 7 + 1))
-    near = {d['scientific_name'] for d in SpeciesList().return_list(lon=lon, lat=lat, week_48=week, threshold=0.03)}
+    return {d['scientific_name']: float(d.get('threshold') or 0)
+            for d in SpeciesList().return_list(lon=lon, lat=lat, week_48=week, threshold=0.03)}
+
+
+def allowed_species(lat, lon, date=None, scores=None):
+    """BirdNET's species list for the location, plus Nilgiri endemics it under-predicts."""
+    near = set(area_scores(lat, lon, date) if scores is None else scores)
     return near | {sci for _, sci, _ in CANOPY_SPECIES.values()} | ALWAYS_ALLOW
 
 
@@ -133,7 +139,7 @@ class Engine:
         self.want_audio, self.want_images, self.use_external = audio, images, external
         self.country = country
         self._bn = self._sn = None
-        self._allowed = {}
+        self._allowed, self._scores = {}, {}
         self.heads = {}
         self._load_heads()
 
@@ -168,11 +174,25 @@ class Engine:
     def allowed(self, lat, lon, date=None):
         k = (round(lat, 1), round(lon, 1), date.month if date else None)
         if k not in self._allowed:
-            self._allowed[k] = allowed_species(lat, lon, date)
+            self._scores[k] = area_scores(lat, lon, date)
+            self._allowed[k] = allowed_species(lat, lon, date, self._scores[k])
         return self._allowed[k]
 
+    def habitat(self, kind, top, out_of_area, lat, lon, date):
+        """Is this species expected at the site? A separate line of evidence from the sound or photo."""
+        if out_of_area:
+            return {'expected': False, 'score': 0.0, 'text': 'Not on the species list for this location'}
+        if kind == 'image':
+            return {'expected': True, 'score': None, 'text': 'Allowed by the India species filter' if self.country == 'IND' else f'Country filter: {self.country or "off"}'}
+        self.allowed(lat, lon, date)
+        score = self._scores[(round(lat, 1), round(lon, 1), date.month if date else None)].get(top['scientific'])
+        if score is None:
+            return {'expected': True, 'score': None, 'text': 'Known Nilgiri species (added by Canopy)'}
+        return {'expected': True, 'score': round(score, 3), 'text': 'BirdNET location model for this site'}
+
     # ------------------------------------------------------------ public
-    def analyze(self, path, lat=OOTY[0], lon=OOTY[1], date=None, external=None):
+    def analyze(self, path, lat=OOTY[0], lon=OOTY[1], date=None, external=None, evidence=False):
+        """evidence=True also returns the spectrogram, call bands and fingerprint used by the dashboard."""
         t0 = time.time()
         kind = kind_of(path)
         if kind is None:
@@ -199,6 +219,7 @@ class Engine:
                 local[hk] = (hc, CANOPY_SPECIES.get(hk, ('', hk))[1], CANOPY_SPECIES.get(hk, (hk,))[0])
                 notes.append('Nilgiri-trained model used.')
         dets.pop('embedding', None)
+        samples, box = dets.pop('samples', None), dets.pop('box', None)
 
         # living things first (best confidence first), then blank / human / vehicle / noise
         def rank(d):
@@ -212,6 +233,7 @@ class Engine:
             ranked, source = rank(wide), 'wider-search'
             notes.append('No confident Nilgiri match, so the wider species list was searched.')
 
+        out_of_area = False
         if not ranked:
             top = None
             status = 'unknown'
@@ -234,12 +256,39 @@ class Engine:
                     notes.append(f'Closest species before the location filter: {raw_best[1]} '
                                  f'({raw_best[0]:.2f}), which is not expected here.')
 
+            # "known" means known *here*: a confident match to a species that is not expected at this
+            # site is a lead for a reviewer, not a confirmed record
+            out_of_area = key not in NON_ANIMAL and key not in local
+            if out_of_area and status == 'known':
+                status = 'ambiguous'
+            if out_of_area:
+                notes.append(f"{top['common']} is not expected at this site, so it is not treated as confirmed.")
+
+        ev = None
+        if evidence:
+            if kind == 'audio':
+                from evidence import audio_evidence
+                ev = audio_evidence(samples, dets.get('items', []), top and top['key'], self.birdnet())
+                # BirdNET can "hear" a species in plain static. Nothing recognised, or only a weak match to
+                # a species not expected here, needs a sound that really stands out from the background.
+                weak = top is None or (out_of_area and top['confidence'] < KNOWN_AT)
+                if weak and not ev['clear_call']:
+                    status, out_of_area = 'noise', False
+                    notes = ['No clear call stands out from the background in this clip.']
+            else:
+                from embed import image_embedding
+                from evidence import pack
+                ev = {'embedding': pack(image_embedding(path, box))}
+
         result = {
             'kind': kind, 'status': status, 'top': top, 'source': source,
             'candidates': [{'key': k, 'scientific': s, 'common': c or s or k, 'confidence': round(cf, 4)}
                            for k, (cf, s, c) in ranked[:5]],
             'detections': dets.get('items', []),
-            'external': None, 'notes': notes,
+            'external': None, 'notes': notes, 'evidence': ev, 'out_of_area': out_of_area,
+            # not confidently one of the species expected here: these are the files worth grouping
+            'unfamiliar': status == 'unknown' or out_of_area or (status == 'ambiguous' and not top['species_level']),
+            'habitat': self.habitat(kind, top, out_of_area, lat, lon, date) if top and top['key'] not in NON_ANIMAL else None,
         }
         use_ext = self.use_external if external is None else external
         if use_ext and top and top['key'] not in NON_ANIMAL and top['scientific']:
@@ -277,7 +326,7 @@ class Engine:
         for k, v in local.items():
             if v[0] > wide.get(k, (-1,))[0]:
                 wide[k] = v
-        out = {'items': items}
+        out = {'items': items, 'samples': rec.ndarray}
         if 'audio' in self.heads:
             from embed import audio_embedding
             out['embedding'] = audio_embedding(self.birdnet(), path)
@@ -311,10 +360,10 @@ class Engine:
         boxes = [{'label': d.get('label'), 'conf': round(float(d.get('conf', 0)), 4), 'bbox': d.get('bbox'),
                   'species': parse_taxon((d.get('processed_classification') or {}).get('class', ''))[1] or None}
                  for d in item.get('detections') or [] if float(d.get('conf', 0)) >= 0.2]
-        out = {'items': boxes}
+        from embed import best_box, image_embedding
+        out = {'items': boxes, 'box': best_box(item)}
         if 'image' in self.heads:
-            from embed import best_box, image_embedding
-            out['embedding'] = image_embedding(path, best_box(item))
+            out['embedding'] = image_embedding(path, out['box'])
         return local, wide, out
 
 
