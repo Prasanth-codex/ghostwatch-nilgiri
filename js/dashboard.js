@@ -311,6 +311,7 @@ Canopy.ready.then(function () {
     document.querySelectorAll('.grid > .panel').forEach((p) => {
       const at = view.show ? view.show.indexOf(p.id) : 0, main = view.show && view.show.length === 3 && at === 0;
       p.hidden = at < 0; p.style.order = main ? -1 : ''; p.style.gridColumn = main ? '1 / -1' : '';
+      p.style.scrollMarginTop = view.show && at === 0 ? '100vh' : '';   // the browser's own jump to #section then stops at the page top
     });
     document.querySelector('.page-head h1').textContent = view.title;
     document.title = `${view.show ? view.title : 'Explore'} · GhostWatch AI`;
