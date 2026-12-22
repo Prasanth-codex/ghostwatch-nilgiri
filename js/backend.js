@@ -180,7 +180,7 @@
     if (d && d.active && (B.demo || d.guest)) {
       enabled = B.enabled = false; B.demo = true; B.profile = { ...d, approved: true, demo: true }; return { demo: true }; }
     const session = await B.getSession();
-    if (!session) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return new Promise(() => {}); }
+    if (!session) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search + location.hash)); return new Promise(() => {}); }
     B.session = session;
     const { data: profile } = await B.client.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
     B.profile = profile || { full_name: session.user.email, role: 'student', approved: false };

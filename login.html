@@ -52,7 +52,7 @@
   document.getElementById('tt').innerHTML = Canopy.themeButton();
   const B = Canopy.backend, $ = (id) => document.getElementById(id);
   const next = new URLSearchParams(location.search).get('next') || 'dashboard.html';
-  const go = () => location.replace(/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'dashboard.html');
+  const go = () => location.replace(/^[\w.-]+\.html(\?[\w=&%.-]*)?(#[\w-]*)?$/.test(next) ? next : 'dashboard.html');
   const say = (text, err) => { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('formmsg--err', !!err); };
   if (B.demo) say('Demo mode: accounts aren’t connected yet, so passwords are not checked.');
   else if (B.unavailable) say('Sign-in is unavailable: the account service didn’t load. Check your connection and reload.', true);

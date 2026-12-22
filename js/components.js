@@ -23,7 +23,7 @@
       ['recordings', 'Recordings', 'mic', 'analysis.html#p-audio', n.recordings ?? '1,284'],
       ['camera', 'Camera Traps', 'camera', 'analysis.html#p-camera', n.camera ?? '642'],
       ['clusters', 'Unknown Clusters', 'cluster', 'analysis.html#p-clusters', n.clusters ?? '5', true],
-      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', n.queue ?? '8'],
+      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', n.queue ?? '6'],
       ['ghost', 'Ghost Population', 'eyeoff', 'ghost.html', ''],
       // Species Atlas and Reports are not built yet, so they are left out of the menu.
     ];

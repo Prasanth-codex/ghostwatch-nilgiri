@@ -11,7 +11,19 @@ Canopy.ready.then(function () {
 
   const hasAudio = (o) => o.source === 'audio' || o.source === 'both';
   const hasImage = (o) => o.source === 'image' || o.source === 'both';
+
+  /* ---------- one view per menu item; the first section listed is the main one ---------- */
+  const VIEWS = {
+    'p-audio': { nav: 'recordings', title: 'Recordings', show: ['p-audio', 'p-results', 'p-conf'], only: hasAudio },
+    'p-camera': { nav: 'camera', title: 'Camera traps', show: ['p-camera', 'p-results', 'p-conf'], only: hasImage },
+    'p-clusters': { nav: 'clusters', title: 'Unknown clusters', show: ['p-clusters', 'p-results', 'p-conf'] },
+    'p-queue': { nav: 'queue', title: 'Investigation queue', show: ['p-queue', 'p-results', 'p-conf'] },
+    'p-results': { nav: '', title: 'Observations', show: ['p-results', 'p-conf'] },
+  };
+  const EVERYTHING = { nav: '', title: document.querySelector('.page-head h1').textContent, show: null };
+  let view = EVERYTHING;
   const matches = (o, ignore = {}) => {
+    if (view.only && !view.only(o)) return false;
     if (st.site !== 'all' && o.site !== st.site) return false;
     if (st.modality === 'audio' && !hasAudio(o)) return false;
     if (st.modality === 'image' && !hasImage(o)) return false;
@@ -28,7 +40,7 @@ Canopy.ready.then(function () {
   const visible = () => D.OBS.filter((o) => matches(o));
 
   /* ---------- shell ---------- */
-  C.mountShell(({ '#p-camera': 'camera', '#p-clusters': 'clusters', '#p-queue': 'queue' })[location.hash] || 'recordings', `
+  C.mountShell('', `
     <div class="ctl"><span class="sc">Site</span>
       <select class="select" id="f-site" aria-label="Site"><option value="all">All sites</option>${Object.entries(D.SITES).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join('')}</select></div>
     <div class="ctl"><span class="sc">Modality</span><div class="seg" role="group" aria-label="Modality">
@@ -175,7 +187,7 @@ Canopy.ready.then(function () {
       $('#strip').innerHTML = `<div class="empty"><p>${st.cluster ? `No camera-trap frames for ${st.cluster}. Clusters here are acoustic only so far.` : name ? `No camera-trap frames from ${name} in this range. Check that the cards were collected on the last visit.` : 'No frames match these filters.'}</p></div>`;
       return;
     }
-    $('#strip').innerHTML = `<div class="strip">${frames.slice(0, 5).map((f) => C.frameCard(f, f.obs === st.sel)).join('')}</div>`;
+    $('#strip').innerHTML = `<div class="strip">${(view.nav === 'camera' ? frames : frames.slice(0, 5)).map((f) => C.frameCard(f, f.obs === st.sel)).join('')}</div>`;
     $('#strip').querySelectorAll('.frame').forEach((b) => (b.onclick = (e) => {
       const m = e.target.closest('[data-match]');
       select(m ? m.dataset.match : b.dataset.obs, { scroll: true });
@@ -238,7 +250,7 @@ Canopy.ready.then(function () {
      ========================================================================== */
   const queueOverride = {};
   function renderQueue() {
-    const rows = D.QUEUE.filter((q) => (st.site === 'all' || q.siteIds.includes(st.site)) && !['Confirmed', 'Dismissed'].includes(queueOverride[q.id] || q.status)).slice(0, 5);
+    const rows = D.QUEUE.filter((q) => (st.site === 'all' || q.siteIds.includes(st.site)) && !['Confirmed', 'Dismissed'].includes(queueOverride[q.id] || q.status)).slice(0, view.nav === 'queue' ? 50 : 5);
     const rs = (s) => ({ New: 'new', 'Under review': 'review', Confirmed: 'confirmed', Dismissed: 'dismissed' }[s]);
     if (!rows.length) { $('#queue').innerHTML = '<p class="muted" style="margin:0;font-size:13px">Nothing waiting at this site. New clusters show up here as they recur.</p>'; return; }
     $('#queue').innerHTML = rows.map((q, i) => {
@@ -293,5 +305,23 @@ Canopy.ready.then(function () {
   /* ---------- wire up ---------- */
   if (D.POINTS && D.OBS.length) st.sel = (D.OBS.find((o) => o.id === new URLSearchParams(location.search).get('sel')) || D.OBS[0]).id;
   subs.push(() => { const v = visible(); if (v.length && !v.some((o) => o.id === st.sel)) st.sel = v[0].id; renderFilters(); renderResults(); renderConf(); renderAudio(); renderCamera(); renderScatter(); renderQueue(); });
-  renderFilters(); renderResults(); renderConf(); renderAudio(); renderCamera(); renderScatter(); renderQueue();
+
+  function openView() {
+    view = VIEWS[location.hash.slice(1)] || EVERYTHING;
+    document.querySelectorAll('.grid > .panel').forEach((p) => {
+      const at = view.show ? view.show.indexOf(p.id) : 0, main = view.show && view.show.length === 3 && at === 0;
+      p.hidden = at < 0; p.style.order = main ? -1 : ''; p.style.gridColumn = main ? '1 / -1' : '';
+    });
+    document.querySelector('.page-head h1').textContent = view.title;
+    document.title = `${view.show ? view.title : 'Explore'} · GhostWatch AI`;
+    document.querySelector('.seg[aria-label="Modality"]').closest('.ctl').hidden = !!view.only;
+    document.querySelectorAll('#side nav a').forEach((a) => { if (view.nav && a.hash === location.hash && a.pathname === location.pathname) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    showAll = false;
+    set({ modality: 'both', status: null, cluster: null });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', openView);
+  // choosing the item you are already on goes back to its top
+  document.querySelector('#side nav').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && a.href === location.href) { e.preventDefault(); openView(); } });
+  openView();
 });
