@@ -2,8 +2,10 @@
    Without a configured project it runs in demo mode on js/data.js. */
 (function () {
   const C = window.Canopy, cfg = window.CANOPY_CONFIG || {};
-  const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
-  const B = (C.backend = { enabled, demo: !enabled, client: null, session: null, profile: null });
+  const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  let enabled = configured && !!window.supabase;
+  // configured but its script didn't load: say so, never fall back to letting anyone in
+  const B = (C.backend = { enabled, demo: !configured, unavailable: configured && !enabled, client: null, session: null, profile: null });
 
   /* Session storage that honours "Remember this device":
      remembered → localStorage, otherwise sessionStorage (gone when the browser closes). */
@@ -32,26 +34,43 @@
     if (/email not confirmed/i.test(m)) return 'Confirm your email first. The link from GhostWatch AI is in your inbox.';
     if (/already registered|already exists/i.test(m)) return 'An account with this email already exists. Sign in instead, or reset your password.';
     if (/password should be at least/i.test(m)) return 'Use at least 10 characters for the password.';
+    if (/not authorized/i.test(m)) return 'The confirmation email couldn’t be sent to this address. Try another address, or continue as a guest.';
+    if (/invalid format|validate email|email address .* invalid/i.test(m)) return 'Enter a valid email address.';
+    if (/signups? not allowed|signup is disabled/i.test(m)) return 'New accounts are closed right now. You can continue as a guest.';
+    if (/different from the old password/i.test(m)) return 'Choose a password you haven’t used here before.';
     if (/rate limit|too many/i.test(m)) return 'Too many attempts. Wait a minute and try again.';
     if (/row-level security|permission denied|violates row|coerce the result to a single|PGRST116/i.test(m)) return B.profile && !B.profile.approved
-      ? 'Your account is waiting for approval by the station coordinator, so changes aren’t saved yet.'
+      ? 'Your account is read-only, so changes aren’t saved.'
       : 'Your role doesn’t allow this change.';
     if (/failed to fetch|network/i.test(m)) return 'Can’t reach the GhostWatch AI server. Check your connection and try again.';
     return m || 'Something went wrong. Try again.';
   };
 
+  /* ---------- demo mode: no accounts exist, so only a name is kept, in this browser ---------- */
+  const DEMO = 'canopy-demo-user';
+  const demoUser = () => { try { return JSON.parse(localStorage.getItem(DEMO)); } catch (e) { return null; } };
+  B.demoSignIn = (email, meta) => {
+    const old = demoUser(), same = old && old.email === email.toLowerCase();
+    const name = email.split('@')[0].replace(/[._\-+\d]+/g, ' ').trim().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+    localStorage.setItem(DEMO, JSON.stringify({ role: 'field', region: 'avalanche', full_name: name || email, ...(same ? old : {}), ...meta, email: email.toLowerCase(), active: true }));
+  };
+
+  /* ---------- guest: look around on the built-in sample data, no account, nothing sent to the database ---------- */
+  B.guestSignIn = () => localStorage.setItem(DEMO, JSON.stringify({ guest: true, active: true, full_name: 'Guest', role: 'guest' }));
+  const endGuest = () => localStorage.removeItem(DEMO);
+
   /* ---------- auth ---------- */
   B.signIn = async (email, password, remember) => {
     B.setRemember(remember);
     const { data, error } = await B.client.auth.signInWithPassword({ email, password });
-    if (error) throw error; return data;
+    if (error) throw error; endGuest(); return data;
   };
   B.signUp = async (email, password, meta) => {
     const { data, error } = await B.client.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: B.url('dashboard.html') } });
-    if (error) throw error; return data;
+    if (error) throw error; endGuest(); return data;
   };
   B.oauth = async (provider) => {
-    B.setRemember(true);
+    B.setRemember(true); endGuest();
     const { error } = await B.client.auth.signInWithOAuth({ provider, options: { redirectTo: B.url('dashboard.html'), scopes: provider === 'azure' ? 'email' : undefined } });
     if (error) throw error;
   };
@@ -63,7 +82,11 @@
     const { error } = await B.client.auth.updateUser({ password });
     if (error) throw error;
   };
-  B.signOut = async () => { if (enabled) await B.client.auth.signOut(); location.href = 'login.html'; };
+  B.signOut = async () => {
+    if (enabled) await B.client.auth.signOut();
+    const d = demoUser(); if (d) localStorage.setItem(DEMO, JSON.stringify({ ...d, active: false }));
+    location.href = 'login.html';
+  };
   B.getSession = async () => (enabled ? (await B.client.auth.getSession()).data.session : null);
 
   /* ---------- helpers ---------- */
@@ -153,7 +176,9 @@
   const required = document.body && document.body.dataset.auth === 'required';
   C.ready = (async () => {
     if (!required) return { demo: !enabled };
-    if (!enabled) { B.profile = { full_name: 'R. Iyer', role: 'field', approved: true, region: 'avalanche', demo: true }; return { demo: true }; }
+    const d = demoUser();
+    if (d && d.active && (B.demo || d.guest)) {
+      enabled = B.enabled = false; B.demo = true; B.profile = { ...d, approved: true, demo: true }; return { demo: true }; }
     const session = await B.getSession();
     if (!session) { location.replace('login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search)); return new Promise(() => {}); }
     B.session = session;
@@ -167,8 +192,7 @@
 
   /* status line shown under the top bar on app pages */
   B.bannerHTML = () => {
-    if (!enabled) return `<div class="banner">Demo data. Add your Supabase project in <code>js/config.js</code> to sign in and save changes.</div>`;
-    if (B.profile && !B.profile.approved) return `<div class="banner banner--warn">Your account is waiting for approval by the station coordinator. You can browse everything; changes and notes are saved once you’re approved.</div>`;
+    if (B.profile && !B.profile.approved) return `<div class="banner banner--warn">Your account is read-only. You can browse everything, but changes and notes aren’t saved.</div>`;
     return '';
   };
 })();

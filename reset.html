@@ -23,7 +23,7 @@
 
     <form class="auth__form" id="form" novalidate>
       <h1>Choose a new password</h1>
-      <p class="lede">You followed a reset link from Canopy. Set a password you haven’t used here before.</p>
+      <p class="lede">You followed a reset link from GhostWatch AI. Set a password you haven’t used here before.</p>
       <div class="formmsg" id="msg" role="status" hidden></div>
       <div class="field">
         <label for="pw">New password</label>
@@ -44,7 +44,7 @@
   document.getElementById('tt').innerHTML = Canopy.themeButton();
   const B = Canopy.backend, $ = (id) => document.getElementById(id);
   const say = (text, err) => { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('formmsg--err', !!err); };
-  if (B.demo) say('Demo mode: password reset needs a Supabase project.');
+  if (B.demo) say('Password reset isn’t available in demo mode.');
   else setTimeout(async () => { if (!(await B.getSession())) say('This reset link has expired or was already used. Request a new one from the sign-in page.', true); }, 1200);
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();

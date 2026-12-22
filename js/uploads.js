@@ -11,7 +11,7 @@
 
   /* ---------- storage ---------- */
   const open = () => new Promise((res, rej) => {
-    const q = indexedDB.open('canopy-uploads', 1);
+    const q = indexedDB.open(B.session ? `canopy-uploads-${B.session.user.id}` : 'canopy-uploads', 1)   /* each account has its own */;
     q.onupgradeneeded = () => { q.result.createObjectStore('files', { keyPath: 'id' }); q.result.createObjectStore('meta'); };
     q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
   });
@@ -180,8 +180,7 @@
   B.bannerHTML = () => {
     const n = rows.length, s = n === 1 ? '' : 's';
     if (showing) return `<div class="banner banner--uploads"><span>Showing your ${n} upload${s}, analysed by the real models and kept only in this browser.</span><button type="button" class="btn-text" data-view="sample">Show sample season</button><button type="button" class="btn-text" data-clear-uploads>Delete my uploads</button></div>`;
-    if (B.demo) return `<div class="banner banner--uploads"><span>Sample season: invented example data. Upload a recording or photo to see real results.</span>${n ? `<button type="button" class="btn-text" data-view="uploads">Show my ${n} upload${s}</button>` : ''}</div>`;
-    return banner() + (n ? `<div class="banner banner--uploads"><button type="button" class="btn-text" data-view="uploads">Show my ${n} upload${s}</button></div>` : '');
+    return (B.demo ? '' : banner()) + `<div class="banner banner--uploads"><span>Sample season: invented example data. Upload a recording or photo to see real results.</span>${n ? `<button type="button" class="btn-text" data-view="uploads">Show my ${n} upload${s}</button>` : ''}</div>`;
   };
   document.addEventListener('click', async (e) => {
     const v = e.target.closest('[data-view]');

@@ -62,7 +62,7 @@ out.push(D.QUEUE.map((x, i) => `  (${q(x.id)}, ${i + 1}, ${q(x.kind)}, ${q(x.gro
 const notes = [
   ['OBS-1219-0415', 'A. Kurian', 'Forest department', '2026-12-19T08:05:00+05:30', 'Range staff walked the Avalanche shola edge at 07:30. Heard laughingthrush groups; nothing that stood out by ear. Drizzle until 06:15.'],
   ['OBS-1219-0415', 'S. Menon', 'Taxonomist', '2026-12-19T09:40:00+05:30', 'Pitch shift is consistent across 37 detections, which argues against a recorder artefact. Want a directional recording before we name anything.'],
-  ['OBS-1219-0415', 'R. Iyer', 'Field researcher', '2026-12-19T10:12:00+05:30', 'Moved CT-AV-04 20 m towards the shola so it covers the dawn perch. Next card pull on 23 Dec.'],
+  ['OBS-1219-0415', 'N. Thomas', 'Field researcher', '2026-12-19T10:12:00+05:30', 'Moved CT-AV-04 20 m towards the shola so it covers the dawn perch. Next card pull on 23 Dec.'],
   ['OBS-1219-0391', 'S. Menon', 'Taxonomist', '2026-12-19T09:52:00+05:30', 'Sources disagree and the frame is too blurred to settle it. Leaning on the call and habitat for now; I would not confirm without a second recording.'],
   ['OBS-1219-0377', 'S. Menon', 'Taxonomist', '2026-12-19T09:31:00+05:30', 'Third site for U-07 this month. Pulse rate is outside anything in our Raorchestes library.'],
 ];

@@ -184,7 +184,7 @@ window.CANOPY = (function () {
     'U-15': { id: 'U-15', group: 'Rhacophoridae ?', level: 'family', gconf: .52, detections: 19, sites: ['bangitappal'], first: '2 Dec 2026', last: '17 Dec 21:30', hours: '20:10–23:40', freq: '1.8–2.4 kHz', nearest: ['Raorchestes tinniens', .51], center: [13, 58], n: 14, rec: 'R-BT02-1952', status: 'Under review', taxa: 'Amphibia · Anura',
       note: 'Only heard after rain above 12 mm.' },
     'U-03': { id: 'U-03', group: 'Gryllidae ?', level: 'family', gconf: .58, detections: 506, sites: ['upperbhavani', 'avalanche', 'mukurthi', 'bangitappal'], first: '14 Oct 2026', last: '19 Dec 03:02', hours: '18:30–05:10', freq: '6.0–7.2 kHz', nearest: ['Insect chorus (unresolved)', .22], center: [86, 76], n: 28, rec: 'R-UB02-0247', status: 'Under review', taxa: 'Insecta · Orthoptera',
-      note: '61% overlap with the insect chorus band. Likely a cricket, outside Canopy’s target taxa.' },
+      note: '61% overlap with the insect chorus band. Likely a cricket, outside our target taxa.' },
     'U-18': { id: 'U-18', group: 'Unresolved', level: 'none', gconf: .31, detections: 12, sites: ['avalanche', 'upperbhavani'], first: '30 Nov 2026', last: '9 Dec 11:20', hours: 'any', freq: '0.05–0.3 kHz', nearest: ['Electrical hum', .08], center: [74, 11], n: 10, rec: 'R-AV03-0022', status: 'Dismissed', taxa: '—',
       note: 'Dismissed by A. Kurian on 10 Dec: matches AV-03 power-supply hum at 50 Hz harmonics.' },
   };
@@ -197,10 +197,10 @@ window.CANOPY = (function () {
   /* ---------- queue ---------- */
   const QUEUE = [
     { id: 'U-07', kind: 'cluster', group: 'Raorchestes sp.', novelty: .88, heard: 214, sites: 3, fit: .81, status: 'New', who: ['SM', 'S. Menon'], reason: 'Recurs nightly at 3 sites, no match in reference library', siteIds: ['upperbhavani', 'avalanche', 'bangitappal'] },
-    { id: 'U-12', kind: 'cluster', group: 'Leiothrichidae sp.', novelty: .79, heard: 37, sites: 2, fit: .74, status: 'Under review', who: ['RI', 'R. Iyer'], reason: 'Dawn only; +1.8 kHz vs M. cachinnans, stable across 9 days', siteIds: ['avalanche', 'mukurthi'] },
+    { id: 'U-12', kind: 'cluster', group: 'Leiothrichidae sp.', novelty: .79, heard: 37, sites: 2, fit: .74, status: 'Under review', who: ['NT', 'N. Thomas'], reason: 'Dawn only; +1.8 kHz vs M. cachinnans, stable across 9 days', siteIds: ['avalanche', 'mukurthi'] },
     { id: 'OBS-1218-0302', kind: 'obs', group: 'Nilgiri tahr — range', novelty: .66, heard: 1, sites: 1, fit: .38, status: 'New', who: ['AK', 'A. Kurian'], reason: 'Image at Doddabetta 2,637 m, 4.2 km outside 2025 range', siteIds: ['doddabetta'] },
     { id: 'U-15', kind: 'cluster', group: 'Rhacophoridae ?', novelty: .61, heard: 19, sites: 1, fit: .69, status: 'Under review', who: ['SM', 'S. Menon'], reason: 'Only after rain >12 mm; single stream at Bangitappal', siteIds: ['bangitappal'] },
-    { id: 'OBS-1219-0391', kind: 'obs', group: 'Anthus sp. — conflict', novelty: .42, heard: 3, sites: 1, fit: .77, status: 'New', who: ['RI', 'R. Iyer'], reason: 'Audio and image disagree: A. nilghiriensis vs A. rufulus', siteIds: ['mukurthi'] },
+    { id: 'OBS-1219-0391', kind: 'obs', group: 'Anthus sp. — conflict', novelty: .42, heard: 3, sites: 1, fit: .77, status: 'New', who: ['NT', 'N. Thomas'], reason: 'Audio and image disagree: A. nilghiriensis vs A. rufulus', siteIds: ['mukurthi'] },
     { id: 'U-03', kind: 'cluster', group: 'Gryllidae ?', novelty: .47, heard: 506, sites: 4, fit: .55, status: 'Under review', who: null, reason: 'Broadband trill, likely insect; 61% overlap with chorus band', siteIds: ['upperbhavani', 'avalanche', 'mukurthi', 'bangitappal'] },
     { id: 'U-09', kind: 'cluster', group: 'Ficedula nigrorufa', novelty: .21, heard: 44, sites: 2, fit: .9, status: 'Confirmed', who: ['SM', 'S. Menon'], reason: 'Juvenile call of black-and-orange flycatcher; added to library 12 Dec', siteIds: ['avalanche', 'mukurthi'] },
     { id: 'U-18', kind: 'cluster', group: 'Unresolved', novelty: .39, heard: 12, sites: 2, fit: .12, status: 'Dismissed', who: ['AK', 'A. Kurian'], reason: 'Matches recorder AV-03 power-supply hum, 50 Hz harmonics', siteIds: ['avalanche', 'upperbhavani'] },

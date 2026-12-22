@@ -1,10 +1,10 @@
-/* Canopy — Supabase connection.
-   Paste your project's URL and anon (public) key from Supabase → Project Settings → API.
-   The anon key is meant to be public: row level security in supabase/schema.sql protects the data.
+/* GhostWatch AI — Supabase connection.
+   Paste your project's URL and publishable (public) key from Supabase → Project Settings → API.
+   The publishable key is meant to be public: row level security in supabase/schema.sql protects the data.
    Leave both empty to run the prototype on built-in demo data. */
 window.CANOPY_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://trilnzscaaxvarmtihkc.supabase.co',
+  supabaseAnonKey: 'sb_publishable_k7OaGxz6Xtc7nsfeiEsxfA_Ld_iYwCh',
   // Institution sign-in providers you have enabled in Supabase → Authentication → Providers.
   // Supported here: 'google', 'azure' (Microsoft). Leave empty to hide the buttons.
   oauthProviders: [],

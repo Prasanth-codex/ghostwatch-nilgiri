@@ -1,4 +1,4 @@
-# Connecting Canopy to Supabase
+# Connecting GhostWatch AI to Supabase
 
 Until `js/config.js` has your project's details, Canopy runs on built-in demo data and nothing is saved.
 
@@ -26,36 +26,31 @@ Until `js/config.js` has your project's details, Canopy runs on built-in demo da
 - Site URL: `https://canopy-nilgiri.vercel.app`
 - Redirect URLs: add `https://canopy-nilgiri.vercel.app/**` and `http://localhost:5173/**`
 
-**Authentication → Providers → Email**: leave on. "Confirm email" on means new people must click the link we send.
+**Authentication → Providers → Email**: leave on. Switch "Confirm email" off so people can use the site as soon as they sign up; leaving it on requires your own SMTP (below).
 
 Supabase's built-in email sender is rate-limited (a few emails an hour) and meant for testing. Before inviting a team, add your own SMTP under **Authentication → Emails → SMTP settings**.
 
-## 5. Make yourself the coordinator
-Sign up through the site, confirm your email, then in the SQL Editor run:
+## 5. Manage accounts (optional)
+New accounts work straight away. To make an account read-only, run in the SQL Editor:
 ```sql
-update public.profiles set role = 'coordinator', approved = true
-where id = (select id from auth.users where email = 'you@example.org');
-```
-To approve someone else later:
-```sql
-update public.profiles set approved = true
-where id = (select id from auth.users where email = 'colleague@institute.org');
+update public.profiles set approved = false
+where id = (select id from auth.users where email = 'someone@example.org');
 ```
 
 ## 6. Institution sign-in (optional)
 1. **Authentication → Providers**: enable **Google** and/or **Azure** (Microsoft) with the client ID and secret from Google Cloud / Azure.
 2. In `js/config.js` set `oauthProviders: ['google']`, `['azure']` or both.
 
-People who sign in this way start as unapproved students until you approve them and set their role.
+People who sign in this way start as students.
 
 ## What each role can do
-| | Read | Mark noise / unknown, vote on range flags, propose cluster names, upload | Notes | Confirm cluster names | Approve people |
-|---|---|---|---|---|---|
-| Not yet approved | yes | — | — | — | — |
-| Student | yes, sensitive species hidden | — | yes | — | — |
-| Field researcher, forest department | yes | yes | yes | — | — |
-| Taxonomist | yes | yes | yes | yes | — |
-| Coordinator | yes | yes | yes | yes | yes |
+| | Read | Mark noise / unknown, vote on range flags, propose cluster names, upload | Notes | Confirm cluster names |
+|---|---|---|---|---|
+| Read-only (`approved = false`) | yes, sensitive species hidden | — | — | — |
+| Student | yes, sensitive species hidden | — | yes | — |
+| Field researcher, forest department | yes | yes | yes | — |
+| Taxonomist | yes | yes | yes | yes |
+| Coordinator | yes | yes | yes | yes |
 
 These rules are enforced by the database (row level security), not just the page.
 

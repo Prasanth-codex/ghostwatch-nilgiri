@@ -1,7 +1,7 @@
 -- Canopy: full setup. Paste this whole file into Supabase → SQL Editor → Run.
 
 -- =============================================================================
--- Canopy — Supabase schema
+-- GhostWatch AI — Supabase schema
 -- Run once in Supabase → SQL Editor (or use setup.sql, which is this file plus seed data).
 -- Safe to re-run: drops and recreates Canopy's own objects in the public schema.
 -- =============================================================================
@@ -36,8 +36,8 @@ create table public.sites (
 );
 
 -- ---------- people ----------
--- One row per auth user. Role is what they asked for at sign-up; it only grants
--- write access once a coordinator sets approved = true.
+-- One row per auth user. Role is what they chose at sign-up. Accounts work straight away;
+-- setting approved = false makes one read-only.
 create table public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   full_name    text not null default '',
@@ -47,7 +47,7 @@ create table public.profiles (
   role         public.user_role not null default 'student',
   institution  text,
   region       text references public.sites (id),
-  approved     boolean not null default false,
+  approved     boolean not null default true,
   agreed_data_sharing_at timestamptz,
   created_at   timestamptz not null default now()
 );
@@ -226,7 +226,7 @@ language sql stable security definer set search_path = public as
 $$ select coalesce((select approved and role = 'coordinator' from public.profiles where id = auth.uid()), false) $$;
 
 -- New auth user → profile, from the sign-up form's metadata.
--- 'coordinator' can never be self-assigned; approval is always false until a coordinator flips it.
+-- 'coordinator' can never be self-assigned.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as
 $$
@@ -237,9 +237,9 @@ begin
   insert into public.profiles (id, full_name, role, institution, region, agreed_data_sharing_at)
   values (
     new.id,
-    coalesce(nullif(m ->> 'full_name', ''), nullif(m ->> 'name', ''), split_part(new.email, '@', 1)),
+    left(coalesce(nullif(trim(m ->> 'full_name'), ''), nullif(trim(m ->> 'name'), ''), split_part(new.email, '@', 1)), 120),
     case when r in ('field', 'taxonomist', 'forest', 'student') then r::public.user_role else 'student' end,
-    nullif(m ->> 'institution', ''),
+    left(nullif(trim(m ->> 'institution'), ''), 160),
     (select id from public.sites where id = m ->> 'region'),
     case when (m ->> 'agreed')::boolean then now() end
   );
@@ -268,7 +268,7 @@ create trigger observations_status_log before update on public.observations
 
 -- Reviewers may only change status; everything else on an observation is pipeline-owned.
 create or replace function public.guard_observation_update() returns trigger
-language plpgsql as
+language plpgsql set search_path = public as
 $$
 begin
   if auth.uid() is not null and not public.is_coordinator() then
@@ -287,7 +287,7 @@ create trigger observations_guard before update on public.observations
 
 -- People may edit their own name/institution/region, but not their role or approval.
 create or replace function public.guard_profile_update() returns trigger
-language plpgsql as
+language plpgsql set search_path = public as
 $$
 begin
   if auth.uid() is not null and not public.is_coordinator()
@@ -332,9 +332,9 @@ create policy "read" on public.status_changes for select to authenticated using 
 create policy "read" on public.range_flag_votes for select to authenticated using (true);
 create policy "read" on public.season_stats   for select to authenticated using (true);
 
--- Sensitive species (e.g. leopard) are hidden from students entirely.
+-- Sensitive species (e.g. leopard) are hidden from students and from read-only accounts.
 create policy "read" on public.observations for select to authenticated
-  using (public.my_role() is distinct from 'student'
+  using (public.can_review()
          or not exists (select 1 from public.species s where s.id = species_id and s.sensitive));
 
 -- profiles: see colleagues' names; edit only yourself (guard trigger blocks role/approval)
@@ -377,6 +377,27 @@ create policy "read" on public.uploads for select to authenticated
   using (uploaded_by = auth.uid() or public.can_review());
 
 -- status_changes rows are written by the trigger only (security definer)
+
+-- =============================================================================
+-- Table permissions, stated explicitly: nothing for visitors who aren't signed in;
+-- signed-in users get only the operations the policies above can allow.
+-- =============================================================================
+revoke all on all tables in schema public from anon, authenticated;
+grant select on public.sites, public.profiles, public.species, public.recordings, public.frames, public.clusters,
+  public.observations, public.queue_items, public.cluster_names, public.notes, public.status_changes,
+  public.range_flag_votes, public.uploads, public.season_stats to authenticated;
+-- updates are limited to the columns people may change
+grant update (full_name, institution, region) on public.profiles to authenticated;
+grant update (status) on public.observations to authenticated;
+grant update (status, updated_at) on public.queue_items to authenticated;
+grant update (confirmed) on public.cluster_names to authenticated;
+grant update (body) on public.notes to authenticated;
+grant update (observation_id, voter_id, verdict) on public.range_flag_votes to authenticated;
+grant insert on public.cluster_names, public.notes, public.range_flag_votes, public.uploads to authenticated;
+grant delete on public.notes to authenticated;
+revoke execute on function public.handle_new_user(), public.log_status_change(), public.guard_observation_update(),
+  public.guard_profile_update(), public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() from public, anon, authenticated;
+grant execute on function public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() to authenticated;
 
 -- =============================================================================
 -- Storage: private buckets for raw audio and camera-trap images
@@ -445,7 +466,7 @@ insert into public.clusters (id, likely_group, level, group_conf, detections, si
   ('U-07', 'Raorchestes sp.', 'genus', 0.71, 214, array['upperbhavani','avalanche','bangitappal']::text[], '28 Nov 2026', '19 Dec 04:52', '19:40–02:10', '3.6–4.6 kHz', 'Raorchestes tinniens', 0.34, 'Amphibia · Rhacophoridae', 'No image for this cluster yet. Bush frogs are rarely caught on camera traps — a hand-held survey along the Upper Bhavani stream would help.', 'New', 27, 80, 34, 'R-UB02-0452'),
   ('U-12', 'Leiothrichidae sp.', 'family', 0.64, 37, array['avalanche','mukurthi']::text[], '7 Dec 2026', '19 Dec 06:14', '05:50–07:20', '3.9–5.2 kHz', 'Montecincla cachinnans', 0.29, 'Aves · Passeriformes', 'No image for this cluster yet. CT-AV-04 faces the right edge; move it 20 m toward the shola at dawn.', 'Under review', 57, 39, 20, 'R-AV03-0614'),
   ('U-15', 'Rhacophoridae ?', 'family', 0.52, 19, array['bangitappal']::text[], '2 Dec 2026', '17 Dec 21:30', '20:10–23:40', '1.8–2.4 kHz', 'Raorchestes tinniens', 0.51, 'Amphibia · Anura', 'Only heard after rain above 12 mm.', 'Under review', 13, 58, 14, 'R-BT02-1952'),
-  ('U-03', 'Gryllidae ?', 'family', 0.58, 506, array['upperbhavani','avalanche','mukurthi','bangitappal']::text[], '14 Oct 2026', '19 Dec 03:02', '18:30–05:10', '6.0–7.2 kHz', 'Insect chorus (unresolved)', 0.22, 'Insecta · Orthoptera', '61% overlap with the insect chorus band. Likely a cricket, outside Canopy’s target taxa.', 'Under review', 86, 76, 28, 'R-UB02-0247'),
+  ('U-03', 'Gryllidae ?', 'family', 0.58, 506, array['upperbhavani','avalanche','mukurthi','bangitappal']::text[], '14 Oct 2026', '19 Dec 03:02', '18:30–05:10', '6.0–7.2 kHz', 'Insect chorus (unresolved)', 0.22, 'Insecta · Orthoptera', '61% overlap with the insect chorus band. Likely a cricket, outside our target taxa.', 'Under review', 86, 76, 28, 'R-UB02-0247'),
   ('U-18', 'Unresolved', 'none', 0.31, 12, array['avalanche','upperbhavani']::text[], '30 Nov 2026', '9 Dec 11:20', 'any', '0.05–0.3 kHz', 'Electrical hum', 0.08, '—', 'Dismissed by A. Kurian on 10 Dec: matches AV-03 power-supply hum at 50 Hz harmonics.', 'Dismissed', 74, 11, 10, 'R-AV03-0022');
 insert into public.observations (id, observed_at, site_id, species_id, model_status, status, source, conf, recording_id, event_id, frame_id, cluster_id, evidence, out_of_range) values
   ('OBS-1219-0416', '2026-12-19T06:14:43+05:30', 'avalanche', 'nlp', 'ambiguous', 'ambiguous', 'audio', 0.58, 'R-AV03-0614', 'e5', null, null, '{"audio":{"label":"Nilgiri pipit","conf":0.58},"image":null,"habitat":{"text":"Grassland edge, 2,036 m — fits","conf":0.81},"uncertainty":0.42,"explain":"Short buzzy notes match pipit structure, but the clip is 2.6 s long and partly masked by the insect chorus band.","whyNot":{"sp":"pfp","thisF":[5.2,7.1],"refF":[4.6,6.2],"delta":"+0.6 kHz · notes 30% shorter"},"tax":[["Aves",0.99],["Passeriformes",0.96],["Motacillidae",0.88],["Anthus",0.74],["?",0.58]],"conflict":false}'::jsonb, false),
@@ -467,17 +488,17 @@ insert into public.observations (id, observed_at, site_id, species_id, model_sta
   ('OBS-1218-0296', '2026-12-18T14:02:48+05:30', 'upperbhavani', 'trigger', 'noise', 'noise', 'image', 0.97, null, null, 'F-UB01-1402', null, '{"audio":null,"image":{"label":"Empty frame","conf":0.97},"habitat":{"text":"Not applicable","conf":0},"uncertainty":0.03,"explain":"Grass movement triggered the sensor in wind. No animal in any of the 3 burst frames.","whyNot":null,"tax":[["Noise",0.97],["False trigger",0.97]],"conflict":false}'::jsonb, false);
 insert into public.queue_items (id, rank, kind, likely_group, novelty, times_heard, site_count, eco_fit, status, reviewer_name, reason, site_ids) values
   ('U-07', 1, 'cluster', 'Raorchestes sp.', 0.88, 214, 3, 0.81, 'New', 'S. Menon', 'Recurs nightly at 3 sites, no match in reference library', array['upperbhavani','avalanche','bangitappal']::text[]),
-  ('U-12', 2, 'cluster', 'Leiothrichidae sp.', 0.79, 37, 2, 0.74, 'Under review', 'R. Iyer', 'Dawn only; +1.8 kHz vs M. cachinnans, stable across 9 days', array['avalanche','mukurthi']::text[]),
+  ('U-12', 2, 'cluster', 'Leiothrichidae sp.', 0.79, 37, 2, 0.74, 'Under review', 'N. Thomas', 'Dawn only; +1.8 kHz vs M. cachinnans, stable across 9 days', array['avalanche','mukurthi']::text[]),
   ('OBS-1218-0302', 3, 'obs', 'Nilgiri tahr — range', 0.66, 1, 1, 0.38, 'New', 'A. Kurian', 'Image at Doddabetta 2,637 m, 4.2 km outside 2025 range', array['doddabetta']::text[]),
   ('U-15', 4, 'cluster', 'Rhacophoridae ?', 0.61, 19, 1, 0.69, 'Under review', 'S. Menon', 'Only after rain >12 mm; single stream at Bangitappal', array['bangitappal']::text[]),
-  ('OBS-1219-0391', 5, 'obs', 'Anthus sp. — conflict', 0.42, 3, 1, 0.77, 'New', 'R. Iyer', 'Audio and image disagree: A. nilghiriensis vs A. rufulus', array['mukurthi']::text[]),
+  ('OBS-1219-0391', 5, 'obs', 'Anthus sp. — conflict', 0.42, 3, 1, 0.77, 'New', 'N. Thomas', 'Audio and image disagree: A. nilghiriensis vs A. rufulus', array['mukurthi']::text[]),
   ('U-03', 6, 'cluster', 'Gryllidae ?', 0.47, 506, 4, 0.55, 'Under review', null, 'Broadband trill, likely insect; 61% overlap with chorus band', array['upperbhavani','avalanche','mukurthi','bangitappal']::text[]),
   ('U-09', 7, 'cluster', 'Ficedula nigrorufa', 0.21, 44, 2, 0.9, 'Confirmed', 'S. Menon', 'Juvenile call of black-and-orange flycatcher; added to library 12 Dec', array['avalanche','mukurthi']::text[]),
   ('U-18', 8, 'cluster', 'Unresolved', 0.39, 12, 2, 0.12, 'Dismissed', 'A. Kurian', 'Matches recorder AV-03 power-supply hum, 50 Hz harmonics', array['avalanche','upperbhavani']::text[]);
 insert into public.notes (observation_id, author_name, author_meta, created_at, body) values
   ('OBS-1219-0415', 'A. Kurian', 'Forest department', '2026-12-19T08:05:00+05:30', 'Range staff walked the Avalanche shola edge at 07:30. Heard laughingthrush groups; nothing that stood out by ear. Drizzle until 06:15.'),
   ('OBS-1219-0415', 'S. Menon', 'Taxonomist', '2026-12-19T09:40:00+05:30', 'Pitch shift is consistent across 37 detections, which argues against a recorder artefact. Want a directional recording before we name anything.'),
-  ('OBS-1219-0415', 'R. Iyer', 'Field researcher', '2026-12-19T10:12:00+05:30', 'Moved CT-AV-04 20 m towards the shola so it covers the dawn perch. Next card pull on 23 Dec.'),
+  ('OBS-1219-0415', 'N. Thomas', 'Field researcher', '2026-12-19T10:12:00+05:30', 'Moved CT-AV-04 20 m towards the shola so it covers the dawn perch. Next card pull on 23 Dec.'),
   ('OBS-1219-0391', 'S. Menon', 'Taxonomist', '2026-12-19T09:52:00+05:30', 'Sources disagree and the frame is too blurred to settle it. Leaning on the call and habitat for now; I would not confirm without a second recording.'),
   ('OBS-1219-0377', 'S. Menon', 'Taxonomist', '2026-12-19T09:31:00+05:30', 'Third site for U-07 this month. Pulse rate is outside anything in our Raorchestes library.');
 insert into public.season_stats (key, value) values

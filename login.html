@@ -38,10 +38,12 @@
         <button class="btn-text" type="button" id="forgot">Forgot password</button>
       </div>
       <button class="btn btn--primary btn--lg" type="submit" id="submit">Sign in</button>
+      <button class="btn btn--lg" type="button" id="guest">Explore as a guest</button>
+      <p class="muted" style="margin:0;font-size:12.5px">No account needed. Uploads and analysis work; changes to shared records aren’t saved.</p>
       <div class="auth__or">or</div>
       <button class="btn btn--lg" type="button" id="inst">Sign in with institution</button>
       <div class="oauth" id="oauth" hidden></div>
-      <p class="muted" style="margin:4px 0 0;font-size:12.5px">New to GhostWatch AI? <a class="btn-text" href="signup.html">Request an account</a></p>
+      <p class="muted" style="margin:4px 0 0;font-size:12.5px">New to GhostWatch AI? <a class="btn-text" href="signup.html">Create an account</a></p>
     </form>
   </section>
 </main>
@@ -52,7 +54,8 @@
   const next = new URLSearchParams(location.search).get('next') || 'dashboard.html';
   const go = () => location.replace(/^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : 'dashboard.html');
   const say = (text, err) => { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.classList.toggle('formmsg--err', !!err); };
-  if (B.demo) say('Demo mode: any email and password open the dashboard. Add your Supabase project in js/config.js to sign in for real.');
+  if (B.demo) say('Demo mode: accounts aren’t connected yet, so passwords are not checked.');
+  else if (B.unavailable) say('Sign-in is unavailable: the account service didn’t load. Check your connection and reload.', true);
   else B.getSession().then((s) => s && go());
   const params = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
   if (params.get('error_description')) say(params.get('error_description').replace(/\+/g, ' '), true);
@@ -61,22 +64,24 @@
     e.preventDefault();
     const email = $('email').value.trim(), pw = $('pw').value;
     if (!email || !pw) return say('Enter your email and password to continue.', true);
-    if (B.demo) return go();
+    if (!$('email').checkValidity()) return say('Enter a valid email address.', true);
+    if (B.unavailable) return location.reload();
+    if (B.demo) { B.demoSignIn(email); return go(); }
     $('submit').disabled = true; $('submit').textContent = 'Signing in…'; say('');
     try { await B.signIn(email, pw, $('remember').checked); go(); }
     catch (err) { say(B.explain(err), true); $('submit').disabled = false; $('submit').textContent = 'Sign in'; }
   });
+  $('guest').onclick = () => { B.guestSignIn(); go(); };
   $('forgot').onclick = async () => {
     const email = $('email').value.trim();
     if (!email) { say('Enter your email above first, then choose Forgot password.', true); $('email').focus(); return; }
-    if (B.demo) return say('Demo mode: password reset emails need a Supabase project.');
+    if (B.demo) return say('Password reset isn’t available in demo mode.');
     try { await B.resetPassword(email); say(`If ${email} has an account, a reset link is on its way. It expires in an hour.`); }
     catch (err) { say(B.explain(err), true); }
   };
   const providers = (window.CANOPY_CONFIG.oauthProviders || []).filter((p) => ['google', 'azure'].includes(p));
+  $('inst').hidden = document.querySelector('.auth__or').hidden = B.demo || !providers.length;   // shown only when it works
   $('inst').onclick = () => {
-    if (B.demo) return go();
-    if (!providers.length) return say('Institution sign-in isn’t set up for this field station yet. Use your email and password, or ask the station coordinator.', true);
     if (providers.length === 1) return B.oauth(providers[0]).catch((err) => say(B.explain(err), true));
     $('inst').hidden = true; $('oauth').hidden = false;
   };

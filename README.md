@@ -173,7 +173,7 @@ Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost
 | **Investigate next** | Ranked queue of what most needs a human decision | `renderQueue`; `queue_items` table |
 | **Out-of-range flags** | Species detected outside known range; reviewers vote | `out_of_range` column, flag votes |
 | **Observation record** | Full evidence page per observation, with reviewer notes and status history (model verdict vs. reviewed verdict) | [`observation.html`](observation.html); `observations.model_status` / `status` |
-| **Accounts** | Email sign-up with confirmation, sign-in, password reset, optional Google / Microsoft institutional sign-in | [`js/backend.js`](js/backend.js), `signUp`, `oauth`, `resetPassword` |
+| **Accounts** | Email sign-up, sign-in, password reset, optional Google / Microsoft institutional sign-in | [`js/backend.js`](js/backend.js), `signUp`, `oauth`, `resetPassword` |
 | **Offline demo mode** | Runs on a built-in December 2026 sample season when no database is configured | [`js/data.js`](js/data.js) |
 
 ## 6. Data safety and access control
@@ -182,15 +182,15 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 
 | Role | Permissions |
 |---|---|
-| Not yet approved | Read only |
+| Guest (no account) | Browse the built-in sample season, upload and analyse files; changes to shared records aren't saved |
 | Student | Read, with **exact locations of sensitive species hidden**; add notes |
 | Field researcher / forest department | Mark noise and unknowns, vote on range flags, propose cluster names, upload |
 | Taxonomist | All of the above, plus confirm cluster names |
-| Coordinator | Everything, plus approve new people |
+| Coordinator (set in SQL) | Same as taxonomist, for whoever runs the station |
 
-- Sensitive species are marked by `species.sensitive`, and the policy hides them from students (see `supabase/schema.sql`, around line 336).
-- New and institutional sign-ins start unapproved until a coordinator approves them.
-- Only the public anon key is in the front end. The `service_role` key is never shipped ([SETUP.md](SETUP.md)).
+- Sensitive species are marked by `species.sensitive`, and the database hides those observations from student accounts. People choose their own role at sign-up, so a real deployment should verify roles before holding real locations. This season is invented sample data.
+- New accounts work straight away, so the platform can be tried without waiting for anyone. Nobody can change their own role afterwards, and each person can edit only the specific columns their role needs.
+- Only the public (publishable) key is in the front end. The `service_role` key is never shipped ([SETUP.md](SETUP.md)).
 - The record keeps the model's original verdict alongside the human-reviewed verdict, so model errors stay auditable.
 
 ## 7. How this meets the judging criteria

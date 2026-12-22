@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Request an account · GhostWatch AI</title>
+<title>Create an account · GhostWatch AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -24,8 +24,8 @@
     <!-- step 1 -->
     <form class="auth__form" id="s1" novalidate>
       <span class="step">Step 1 of 2</span>
-      <h1>Request an account</h1>
-      <p class="lede">Accounts are reviewed by the station coordinator, usually within a day.</p>
+      <h1>Create an account</h1>
+      <p class="lede">Your account works straight away, with no approval step.</p>
       <div class="field">
         <label for="name">Full name</label>
         <input class="input" id="name" autocomplete="name" required>
@@ -40,7 +40,7 @@
         <input class="input" id="pw" type="password" autocomplete="new-password" aria-describedby="strength" required>
         <span class="strength" id="strength" aria-live="polite">At least 10 characters. A short phrase works well.</span>
       </div>
-      <span class="err" id="err1" hidden>Fill in all three fields to continue.</span>
+      <span class="err" id="err1" hidden>Enter your name, a valid email and a password of at least 10 characters.</span>
       <button class="btn btn--primary btn--lg" type="submit">Continue</button>
       <p class="muted" style="margin:0;font-size:12.5px">Already have an account? <a class="btn-text" href="login.html">Sign in</a></p>
     </form>
@@ -53,8 +53,8 @@
         <legend>Role</legend>
         <div class="radios">
           <label><input type="radio" name="role" value="field" checked><span>Field researcher<small>Deploy recorders and camera traps, review detections</small></span></label>
-          <label><input type="radio" name="role" value="tax"><span>Taxonomist<small>Name clusters and confirm identifications</small></span></label>
-          <label><input type="radio" name="role" value="fd"><span>Forest department<small>Range-level reports and anomaly alerts</small></span></label>
+          <label><input type="radio" name="role" value="taxonomist"><span>Taxonomist<small>Name clusters and confirm identifications</small></span></label>
+          <label><input type="radio" name="role" value="forest"><span>Forest department<small>Range-level reports and anomaly alerts</small></span></label>
           <label><input type="radio" name="role" value="student"><span>Student<small>Read access, notes reviewed by a supervisor</small></span></label>
         </div>
       </fieldset>
@@ -69,8 +69,9 @@
         </select>
         <span class="hint">We use your region to show observations near you first.</span>
       </div>
-      <label class="check"><input type="checkbox" id="agree"> <span>I agree to the <a class="btn-text" href="#">data-sharing agreement</a>. Locations of sensitive species stay hidden from public exports.</span></label>
-      <span class="err" id="err2" role="alert" hidden>Accept the data-sharing agreement to create your account.</span>
+      <label class="check"><input type="checkbox" id="agree"> <span>I agree to the data-sharing terms below.</span></label>
+      <p class="hint" style="margin:0">Your name, role and institution are visible to other signed-in users. Files you upload are analysed and kept in your own browser. Don’t share exact locations of sensitive species outside the platform.</p>
+      <span class="err" id="err2" role="alert" hidden>Accept the data-sharing terms to create your account.</span>
       <div style="display:flex;gap:10px">
         <button class="btn btn--lg" type="button" id="back">Back</button>
         <button class="btn btn--primary btn--lg" type="submit" style="flex:1">Create account</button>
@@ -81,7 +82,7 @@
       <span class="step">Almost there</span>
       <h1>Check your email</h1>
       <p class="lede" id="s3text"></p>
-      <p class="muted" style="margin:0;font-size:12.5px">The station coordinator approves new accounts, usually within a day. You can browse as soon as your email is confirmed.</p>
+      <p class="muted" style="margin:0;font-size:12.5px">No email? Go back and choose Explore as a guest.</p>
       <a class="btn btn--lg" href="login.html">Back to sign in</a>
     </div>
   </section>
@@ -100,7 +101,7 @@
   });
   $('s1').addEventListener('submit', (e) => {
     e.preventDefault();
-    const ok = $('name').value && $('email').value && $('pw').value.length >= 10;
+    const ok = $('name').value.trim() && $('email').value.trim() && $('email').checkValidity() && $('pw').value.length >= 10;
     $('err1').hidden = !!ok; if (!ok) return;
     $('s1').hidden = true; $('s2').hidden = false; $('s2').querySelector('input').focus();
   });
@@ -110,14 +111,17 @@
   $('s2').addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('err2');
-    if (!$('agree').checked) { err.textContent = 'Accept the data-sharing agreement to create your account.'; err.hidden = false; return; }
+    if (!$('agree').checked) { err.textContent = 'Accept the data-sharing terms to create your account.'; err.hidden = false; return; }
     err.hidden = true;
-    if (B.demo) return location.href = 'dashboard.html';
+    if (B.unavailable) { err.textContent = 'The account service didn’t load. Check your connection and reload.'; err.hidden = false; return; }
+    if (B.demo) { B.demoSignIn($('email').value.trim(), { full_name: $('name').value.trim(), role: $('s2').role.value, region: $('region').value }); return location.href = 'dashboard.html'; }
     const btn = $('s2').querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Creating account…';
     try {
       const res = await B.signUp($('email').value.trim(), $('pw').value, {
         full_name: $('name').value.trim(), role: $('s2').role.value, institution: $('inst').value.trim(), region: $('region').value, agreed: true,
       });
+      // Supabase answers like this, without an error, when the address already has an account
+      if (res.user && res.user.identities && !res.user.identities.length) throw new Error('already registered');
       if (res.session) return location.replace('dashboard.html');
       $('s2').hidden = true; $('s3').hidden = false;
       $('s3text').textContent = `We sent a confirmation link to ${$('email').value.trim()}. Open it on this device to finish setting up.`;

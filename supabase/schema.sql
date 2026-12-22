@@ -1,5 +1,5 @@
 -- =============================================================================
--- Canopy — Supabase schema
+-- GhostWatch AI — Supabase schema
 -- Run once in Supabase → SQL Editor (or use setup.sql, which is this file plus seed data).
 -- Safe to re-run: drops and recreates Canopy's own objects in the public schema.
 -- =============================================================================
@@ -34,8 +34,8 @@ create table public.sites (
 );
 
 -- ---------- people ----------
--- One row per auth user. Role is what they asked for at sign-up; it only grants
--- write access once a coordinator sets approved = true.
+-- One row per auth user. Role is what they chose at sign-up. Accounts work straight away;
+-- setting approved = false makes one read-only.
 create table public.profiles (
   id           uuid primary key references auth.users (id) on delete cascade,
   full_name    text not null default '',
@@ -45,7 +45,7 @@ create table public.profiles (
   role         public.user_role not null default 'student',
   institution  text,
   region       text references public.sites (id),
-  approved     boolean not null default false,
+  approved     boolean not null default true,
   agreed_data_sharing_at timestamptz,
   created_at   timestamptz not null default now()
 );
@@ -224,7 +224,7 @@ language sql stable security definer set search_path = public as
 $$ select coalesce((select approved and role = 'coordinator' from public.profiles where id = auth.uid()), false) $$;
 
 -- New auth user → profile, from the sign-up form's metadata.
--- 'coordinator' can never be self-assigned; approval is always false until a coordinator flips it.
+-- 'coordinator' can never be self-assigned.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as
 $$
@@ -235,9 +235,9 @@ begin
   insert into public.profiles (id, full_name, role, institution, region, agreed_data_sharing_at)
   values (
     new.id,
-    coalesce(nullif(m ->> 'full_name', ''), nullif(m ->> 'name', ''), split_part(new.email, '@', 1)),
+    left(coalesce(nullif(trim(m ->> 'full_name'), ''), nullif(trim(m ->> 'name'), ''), split_part(new.email, '@', 1)), 120),
     case when r in ('field', 'taxonomist', 'forest', 'student') then r::public.user_role else 'student' end,
-    nullif(m ->> 'institution', ''),
+    left(nullif(trim(m ->> 'institution'), ''), 160),
     (select id from public.sites where id = m ->> 'region'),
     case when (m ->> 'agreed')::boolean then now() end
   );
@@ -266,7 +266,7 @@ create trigger observations_status_log before update on public.observations
 
 -- Reviewers may only change status; everything else on an observation is pipeline-owned.
 create or replace function public.guard_observation_update() returns trigger
-language plpgsql as
+language plpgsql set search_path = public as
 $$
 begin
   if auth.uid() is not null and not public.is_coordinator() then
@@ -285,7 +285,7 @@ create trigger observations_guard before update on public.observations
 
 -- People may edit their own name/institution/region, but not their role or approval.
 create or replace function public.guard_profile_update() returns trigger
-language plpgsql as
+language plpgsql set search_path = public as
 $$
 begin
   if auth.uid() is not null and not public.is_coordinator()
@@ -330,9 +330,9 @@ create policy "read" on public.status_changes for select to authenticated using 
 create policy "read" on public.range_flag_votes for select to authenticated using (true);
 create policy "read" on public.season_stats   for select to authenticated using (true);
 
--- Sensitive species (e.g. leopard) are hidden from students entirely.
+-- Sensitive species (e.g. leopard) are hidden from students and from read-only accounts.
 create policy "read" on public.observations for select to authenticated
-  using (public.my_role() is distinct from 'student'
+  using (public.can_review()
          or not exists (select 1 from public.species s where s.id = species_id and s.sensitive));
 
 -- profiles: see colleagues' names; edit only yourself (guard trigger blocks role/approval)
@@ -375,6 +375,27 @@ create policy "read" on public.uploads for select to authenticated
   using (uploaded_by = auth.uid() or public.can_review());
 
 -- status_changes rows are written by the trigger only (security definer)
+
+-- =============================================================================
+-- Table permissions, stated explicitly: nothing for visitors who aren't signed in;
+-- signed-in users get only the operations the policies above can allow.
+-- =============================================================================
+revoke all on all tables in schema public from anon, authenticated;
+grant select on public.sites, public.profiles, public.species, public.recordings, public.frames, public.clusters,
+  public.observations, public.queue_items, public.cluster_names, public.notes, public.status_changes,
+  public.range_flag_votes, public.uploads, public.season_stats to authenticated;
+-- updates are limited to the columns people may change
+grant update (full_name, institution, region) on public.profiles to authenticated;
+grant update (status) on public.observations to authenticated;
+grant update (status, updated_at) on public.queue_items to authenticated;
+grant update (confirmed) on public.cluster_names to authenticated;
+grant update (body) on public.notes to authenticated;
+grant update (observation_id, voter_id, verdict) on public.range_flag_votes to authenticated;
+grant insert on public.cluster_names, public.notes, public.range_flag_votes, public.uploads to authenticated;
+grant delete on public.notes to authenticated;
+revoke execute on function public.handle_new_user(), public.log_status_change(), public.guard_observation_update(),
+  public.guard_profile_update(), public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() from public, anon, authenticated;
+grant execute on function public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() to authenticated;
 
 -- =============================================================================
 -- Storage: private buckets for raw audio and camera-trap images

@@ -38,7 +38,7 @@ Canopy.ready.then(function () {
   C.mountShell('recordings', `
     <nav class="crumbs" aria-label="Breadcrumb"><a href="dashboard.html">Dashboard</a><span>/</span><a href="analysis.html#p-results">Identifications</a><span>/</span><b>${o.id}</b></nav>
     <label class="search">${C.icon('search')}<span class="visually-hidden">Search</span><input class="input" type="search" placeholder="Species, cluster ID, recorder, observation…"></label>
-    <span class="sync">${C.icon('sync')} ${o.upload ? 'Your upload' : B.demo ? 'Sample data' : 'Live · Supabase'}</span>`);
+    <span class="sync">${C.icon('sync')} ${o.upload ? 'Your upload' : 'Sample data'}</span>`);
 
   const weather = o.upload ? 'Not recorded' : { avalanche: '9°C · RH 94% · light drizzle 06:14–06:15 · wind 2 m/s W', mukurthi: '6°C · RH 88% · clear · wind 4 m/s SW', upperbhavani: '11°C · RH 97% · rain 4.2 mm overnight', doddabetta: '5°C · RH 82% · clear', bangitappal: '8°C · RH 95% · mist' }[o.site] || '—';
   const lat = site.lat.toFixed(4), lon = site.lon.toFixed(4);
@@ -78,7 +78,7 @@ Canopy.ready.then(function () {
             <dt>Camera</dt><dd>${frame ? `${frame.cam} · ${frame.scene === 'ir' ? 'IR, no flash' : 'daylight'}` : '—'}</dd>
             <dt>Model</dt><dd>${o.upload ? o.model : 'Sample data (no model was run)'}</dd>
           </dl>
-          <footer><span>Accession ${o.id.replace('OBS-', 'CNP-')}</span><span>${o.upload ? 'Uploaded file' : 'Coll. auto · Rev. R. Iyer'}</span></footer>
+          <footer><span>Accession ${o.id.replace('OBS-', 'CNP-')}</span><span>${o.upload ? 'Uploaded file' : 'Sample record'}</span></footer>
         </div>
       </section>
 
@@ -125,7 +125,7 @@ Canopy.ready.then(function () {
   const notes = o.upload ? o.notes.slice() : [
     ['A. Kurian', 'Forest department · 19 Dec 08:05', `Range staff walked the ${site.name} transect at 07:30. Heard laughingthrush groups; nothing that stood out by ear. Conditions as logged: <span class="mono">${weather.split(' · ')[0]}</span>.`],
     ['S. Menon', 'Taxonomist · 19 Dec 09:40', o.cluster ? `Pitch shift is consistent across ${D.CLUSTERS[o.cluster].detections} detections, which argues against a recorder artefact. Want a directional recording before we name anything.` : o.status === 'known' ? `Agree with the model here. Spectral shape matches our reference set.` : o.conflict ? `Sources disagree and the frame is too blurred to settle it. Leaning on the call and habitat for now; I would not confirm without a second recording.` : `Not enough to confirm. Leaving this as ${C.STATUS[o.status].toLowerCase()} until someone listens on site.`],
-    ['R. Iyer', 'Field researcher · 19 Dec 10:12', `${site.cams.length ? `Moved <span class="mono">${site.cams[0]}</span> 20 m towards the shola so it covers the dawn perch.` : 'No camera here yet; requested one for the next deployment.'} Next card pull on 23 Dec.`],
+    ['N. Thomas', 'Field researcher · 19 Dec 10:12', `${site.cams.length ? `Moved <span class="mono">${site.cams[0]}</span> 20 m towards the shola so it covers the dawn perch.` : 'No camera here yet; requested one for the next deployment.'} Next card pull on 23 Dec.`],
   ];
   const drawNotes = () => {
     $('#notes').innerHTML = notes.length ? notes.map(([w, m, t]) => `<div class="note"><div class="who-l"><b>${C.esc(w)}</b><small>${C.esc(m)}</small></div><p>${t}</p></div>`).join('')

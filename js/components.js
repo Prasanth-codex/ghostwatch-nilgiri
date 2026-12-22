@@ -13,7 +13,7 @@
   /* ---------- app shell ---------- */
   C.mountShell = (active, topbarHTML) => {
     const B = C.backend || {}, P = B.profile || {};
-    const ROLE = { field: 'Field researcher', taxonomist: 'Taxonomist', forest: 'Forest department', student: 'Student', coordinator: 'Station coordinator' };
+    const ROLE = { guest: 'Changes aren’t saved', field: 'Field researcher', taxonomist: 'Taxonomist', forest: 'Forest department', student: 'Student', coordinator: 'Station coordinator' };
     const name = P.full_name || 'Signed in';
     const me = { name, initials: name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?',
       line: [ROLE[P.role] || '', P.region && D.SITES[P.region] ? D.SITES[P.region].name : '', P.approved === false ? 'pending approval' : ''].filter(Boolean).join(' · ') };
@@ -190,7 +190,7 @@
               }
             } catch (err) { say(i, err.message, true); continue; }
           }
-          if (B.enabled) {
+          if (B.enabled && !canAnalyse) {   // analysed files stay in this browser, as the sign-up terms say
             const done = await B.upload(form.site.value, [f], (_, state, msg) => { if (state === 'failed') say(i, `analysed, not stored: ${msg || 'failed'}`, true); });
             if (done.length) { say(i, canAnalyse ? 'analysed and stored' : 'stored'); if (!canAnalyse) ok++; }
           }

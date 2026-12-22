@@ -246,7 +246,7 @@ Canopy.ready.then(function () {
       return `<button type="button" class="qrow ${st.cluster === q.id || st.sel === q.id ? 'is-hl' : ''}" data-q="${q.id}" data-kind="${q.kind}">
         <span class="rank">${i + 1}</span>
         <span class="qmain"><span class="qtop"><b class="qid ${q.kind === 'cluster' ? 'rust' : ''}">${C.esc(q.name || q.id)}</b><i>${C.esc(q.group)}</i></span><span class="reason">${C.esc(q.reason)}</span>
-          <span class="qmeta"><span class="rstat rstat--${rs(stt)}">${stt}</span>${q.who ? `<span>${q.who[1]}</span>` : '<span>Unassigned</span>'}</span></span>
+          <span class="qmeta"><span class="rstat rstat--${rs(stt)}">${stt}</span>${q.who ? `<span>${C.esc(q.who[1])}</span>` : '<span>Unassigned</span>'}</span></span>
         <span class="qnov">${q.novelty == null ? '' : `${C.conf(q.novelty, q.novelty >= .6 ? 'unknown' : 'ambiguous')}<small>novelty</small>`}</span></button>`;
     }).join('');
     $('#queue').querySelectorAll('.qrow').forEach((b) => (b.onclick = () => {
