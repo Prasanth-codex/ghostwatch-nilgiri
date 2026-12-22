@@ -76,13 +76,19 @@
   const pad = (n) => String(n).padStart(2, '0');
   const day = (d, y) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  const explain = (r) => {
+  const gapText = (ms) => (ms < 5400000 ? `${Math.max(1, Math.round(ms / 60000))} minutes` : `${Math.round(ms / 3600000)} hours`);
+  const explain = (r, f) => {
     const x = r.result, n = (x.detections || []).length, t = x.top, out = [];
     if (r.kind === 'audio') out.push(n ? `BirdNET matched ${n} moment${n > 1 ? 's' : ''} in this ${Math.round((x.evidence || {}).duration_s || 0)}-second clip.` : 'BirdNET matched no species in this clip.');
     else out.push(n ? `MegaDetector found ${n} subject${n > 1 ? 's' : ''}; SpeciesNet then named what is inside the box.` : 'MegaDetector found no animal, person or vehicle.');
     if (t && statusOf(r) === 'unknown') out.push(`The closest guess is ${t.common} at ${t.confidence.toFixed(2)}, too weak to use.`);
     out.push(...(x.notes || []));
     if (r.ext && r.ext.out_of_range) out.push(r.ext.out_of_range);
+    if (f) {
+      const p = find(f.partner), what = p.kind === 'image' ? 'photo' : 'recording';
+      out.push(f.gap === null ? `A ${what} from this site (${p.name}) shows the same species. The files don’t both carry a time, so the confidence was not raised.`
+        : `A ${what} from this site (${p.name}), ${gapText(f.gap)} apart, shows the same species. Together: ${f.conf.toFixed(2)}, against ${r.result.top.confidence.toFixed(2)} alone.`);
+    }
     if (r.review) out.push(`A reviewer marked this as ${C.STATUS[r.review].toLowerCase()}; the model said ${(OTHER[x.status] || C.STATUS[x.status]).toLowerCase()}.`);
     return out.map(C.esc).join(' ');
   };
@@ -93,17 +99,19 @@
     const clusters = groups.clusters.map((c) => ({ ...c, rows: c.members.map((m) => live.get(m)).filter((r) => r && statusOf(r) !== 'noise' && unfamiliar(r)) })).filter((c) => c.rows.length > 1);
     const clusterOf = {}; clusters.forEach((c) => c.rows.forEach((r) => (clusterOf[r.id] = c.id)));
     const SPECIES = {}, REC = {}, FRAMES = {};
+    const pairs = window.fuseSources(rows.filter((r) => r.result.top).map((r) => ({ id: r.id, kind: r.kind, site: r.site, sci: r.result.top.scientific, conf: r.result.top.confidence, status: statusOf(r), reviewed: !!r.review,
+      at: r.result.recorded_at ? +new Date(r.result.recorded_at) : null, outOfArea: !!(r.result.out_of_area || (r.ext && r.ext.out_of_range)) })));
 
     const OBS = list.map((r) => {
-      const x = r.result, t = x.top, ev = x.evidence || {}, st = statusOf(r), d = when(r), conf = t ? t.confidence : 0, label = labelOf(r);
+      const x = r.result, t = x.top, ev = x.evidence || {}, both = pairs[r.id], mate = both && find(both.partner).result.top, st = both ? both.status : statusOf(r), d = when(r), own = t ? t.confidence : 0, conf = both ? both.conf : own, label = labelOf(r);
       const spId = `${r.kind}:${st === 'unknown' ? 'unknown' : st === 'noise' ? 'noise-' + x.status : t.key}`;
       SPECIES[spId] = { common: label, sci: st === 'known' || st === 'ambiguous' ? t.scientific || '' : '', sil: st === 'noise' ? 'noise' : r.kind === 'image' ? 'paw' : st === 'unknown' ? 'noise' : 'bird' };
       const o = { id: r.id, upload: true, file: r.name, date: day(d), fullDate: day(d, true), time: clock(d), timeLabel: x.recorded_at ? 'Recorded' : 'Uploaded',
-        site: r.site, sp: spId, status: st, modelStatus: x.status, source: r.kind, conf, cluster: clusterOf[r.id] || null, outOfRange: !!(x.out_of_area || (r.ext && r.ext.out_of_range)),
-        audio: r.kind === 'audio' ? { label: t ? t.common : label, conf } : null, image: r.kind === 'image' ? { label: t ? t.common : label, conf } : null,
-        habitat: x.habitat ? { text: x.habitat.text, conf: x.habitat.score } : { text: '', conf: 0 }, uncertainty: 1 - conf, explain: explain(r), whyNot: null,
+        site: r.site, sp: spId, status: st, modelStatus: x.status, source: both ? 'both' : r.kind, kind: r.kind, partner: both ? both.partner : null, conf, cluster: clusterOf[r.id] || null, outOfRange: !!(x.out_of_area || (r.ext && r.ext.out_of_range)),
+        audio: r.kind === 'audio' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null, image: r.kind === 'image' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null,
+        habitat: x.habitat ? { text: x.habitat.text, conf: x.habitat.score } : { text: '', conf: 0 }, uncertainty: 1 - conf, explain: explain(r, both), whyNot: null,
         tax: (x.candidates || []).map((c) => [C.esc(c.common), c.confidence]), notes: r.notes,
-        model: r.kind === 'audio' ? 'BirdNET 2.4' : 'MegaDetector + SpeciesNet' };
+        model: both ? 'BirdNET 2.4, MegaDetector + SpeciesNet' : r.kind === 'audio' ? 'BirdNET 2.4' : 'MegaDetector + SpeciesNet' };
       if (r.kind === 'audio' && ev.spectrogram) {
         o.rec = `REC-${r.id.slice(3)}`; const s0 = ev.segment_start_s, h = new Date(d.getTime() + s0 * 1000);
         // very weak guesses only clutter the picture; the best match is always drawn
@@ -119,6 +127,12 @@
       }
       real[r.id] = o;
       return o;
+    });
+    // a combined observation shows both files: its own, and the one that backs it up
+    OBS.filter((o) => o.partner).forEach((o) => {
+      const p = real[o.partner];
+      if (o.kind === 'audio') o.frame = p.frame; else { o.rec = p.rec; o.ev = p.ev; }
+      if (o.kind === 'image' && FRAMES[o.frame]) FRAMES[o.frame].match = { obs: p.id, time: p.time };
     });
 
     const picture = (r) => (r.kind === 'audio' ? (r.result.evidence || {}).spectrogram : r.thumb && r.thumb.src);
@@ -142,7 +156,7 @@
         reason: o.outOfRange ? 'Species not expected at this site: check for a misidentification or a new record' : o.status === 'unknown' ? 'No species matched, and nothing similar uploaded yet' : 'The model is not sure enough to confirm this' })),
     ].sort((a, b) => b.rank - a.rank).map((q) => ({ ...q, fit: '', status: 'New', who: null }));
 
-    const known = new Set(OBS.filter((o) => o.status === 'known').map((o) => o.sp)), count = (s) => OBS.filter((o) => o.status === s).length;
+    const known = new Set(OBS.filter((o) => o.status === 'known').map((o) => (SPECIES[o.sp].sci || o.sp).toLowerCase())), count = (s) => OBS.filter((o) => o.status === s).length;
     const loners = OBS.filter((o) => o.status === 'unknown' && !o.cluster).length, noise = count('noise');
     const top = Object.values(CLUSTERS).sort((a, b) => b.detections - a.detections)[0];
     Object.assign(D, {
@@ -150,7 +164,7 @@
       NOISE_CLOUDS: ['audio', 'image'].filter((k) => groups.points.some((p) => p.kind === k)).map((k, i, a) => [k === 'audio' ? 'Sounds' : 'Photos', [a.length === 1 ? 50 : i ? 75 : 25, 6]]),
       POINTS: groups.points.filter((p) => real[p.id] && real[p.id].status !== 'noise').map((p) => { const o = real[p.id]; return { id: p.id, x: p.x, y: p.y, s: o.status, sp: o.sp, site: o.site, cl: o.cluster, title: `${SPECIES[o.sp].common} · ${o.file}` }; }),
       HEADLINE: { species_confirmed: known.size, possible_unknowns: clusters.length + loners, ambiguous: count('ambiguous'), noise_filtered: noise, noise_share: OBS.length ? Math.round(noise / OBS.length * 100) : 0 },
-      NAV: { recordings: OBS.filter((o) => o.source === 'audio').length, camera: OBS.filter((o) => o.source === 'image').length, clusters: clusters.length, queue: QUEUE.length },
+      NAV: { recordings: OBS.filter((o) => o.kind === 'audio').length, camera: OBS.filter((o) => o.kind === 'image').length, clusters: clusters.length, queue: QUEUE.length },
       INSIGHTS: [`${OBS.length} file${OBS.length === 1 ? '' : 's'} analysed at ${new Set(OBS.map((o) => o.site)).size} site${new Set(OBS.map((o) => o.site)).size === 1 ? '' : 's'}`,
         top ? `${top.name || top.id} groups ${top.detections} similar ${top.kind === 'audio' ? 'sounds' : 'photos'}` : 'No groups yet: similar unknown files will be grouped here', `${QUEUE.length} item${QUEUE.length === 1 ? '' : 's'} waiting for review`],
     });

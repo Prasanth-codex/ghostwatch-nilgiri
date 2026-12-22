@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard · Canopy</title>
+<title>Dashboard · GhostWatch AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -19,6 +19,12 @@
     <header class="topbar" id="topbar"></header>
 
     <main class="home">
+      <section class="card card--white home__decide" aria-labelledby="h-decide">
+        <div class="card__head"><h2 id="h-decide">Real change or missed detection?</h2><a class="more" href="ghost.html">See the evidence</a></div>
+        <div class="stats" id="decide"></div>
+        <p class="muted home__src">From the organisers’ simulated 120-site survey, not from real Tamil Nadu surveys or your uploads.</p>
+      </section>
+
       <section class="card card--blue home__stats" aria-labelledby="h-today">
         <h2 id="h-today">Today at a glance</h2>
         <div class="stats" id="stats"></div>
@@ -29,7 +35,6 @@
         <ul class="bullets" id="insights"></ul>
         <div class="home__links">
           <a class="pill-link" href="analysis.html#p-clusters">Explore cluster map <span aria-hidden="true">→</span></a>
-          <a class="pill-link" href="ghost.html">See what is really disappearing <span aria-hidden="true">→</span></a>
           <a class="pill-link" href="analysis.html#p-audio">Listen to recordings <span aria-hidden="true">→</span></a>
         </div>
       </section>
@@ -49,7 +54,9 @@
 <script src="js/data.js"></script>
 <script src="js/components.js"></script>
 <script src="js/backend.js"></script>
+<script src="js/fuse.js"></script>
 <script src="js/uploads.js"></script>
+<script src="js/ghost-data.js"></script>
 <script src="js/home.js"></script>
 </body>
 </html>

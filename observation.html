@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Observation · Canopy</title>
+<title>Observation · GhostWatch AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..600,0..100,0..1;1,9..144,300..600,0..100,0..1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -24,6 +24,7 @@
 <script src="js/data.js"></script>
 <script src="js/components.js"></script>
 <script src="js/backend.js"></script>
+<script src="js/fuse.js"></script>
 <script src="js/uploads.js"></script>
 <script>
 Canopy.ready.then(function () {
@@ -32,7 +33,7 @@ Canopy.ready.then(function () {
   const o = C.obsById(id) || C.obsById('OBS-1219-0415');
   const idx = D.OBS.indexOf(o), prev = D.OBS[idx - 1], next = D.OBS[idx + 1];
   const s = C.sp(o.sp), site = D.SITES[o.site], rec = o.rec ? D.REC[o.rec] : null, frame = o.frame ? D.FRAMES[o.frame] : null;
-  document.title = `${o.id} · ${s.common} · Canopy`;
+  document.title = `${o.id} · ${s.common} · GhostWatch AI`;
 
   C.mountShell('recordings', `
     <nav class="crumbs" aria-label="Breadcrumb"><a href="dashboard.html">Dashboard</a><span>/</span><a href="analysis.html#p-results">Identifications</a><span>/</span><b>${o.id}</b></nav>
@@ -48,7 +49,7 @@ Canopy.ready.then(function () {
     <svg class="topo" id="topo" aria-hidden="true"></svg>
     <header class="specimen__head">
       <div>
-        <div class="acc">CANOPY FIELD STATION · NILGIRI BIOSPHERE · OBSERVATION SHEET · ${o.id}</div>
+        <div class="acc">GHOSTWATCH FIELD STATION · NILGIRI BIOSPHERE · OBSERVATION SHEET · ${o.id}</div>
         <h1>${C.sil(s.sil)}${C.esc(s.common)}</h1>
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="sci">${C.esc(s.sci)}</span>${C.tag(o.status)}${C.conf(o.conf, o.status)}${o.outOfRange ? '<span class="tag tag--ambiguous"><i></i>Not expected here</span>' : ''}${o.cluster ? `<a class="btn-text mono" style="font-size:12px" href="analysis.html#p-clusters">cluster ${o.cluster}</a>` : ''}</div>
       </div>
@@ -65,7 +66,7 @@ Canopy.ready.then(function () {
       </section>
       <section>
         <div class="label-block">
-          <header><div class="t">Canopy · Nilgiri Biosphere Reserve</div><div class="s">Det. ${C.esc(det)}</div></header>
+          <header><div class="t">GhostWatch AI · Nilgiri Biosphere Reserve</div><div class="s">Det. ${C.esc(det)}</div></header>
           <dl>
             <dt>Site</dt><dd>${site.name}</dd>
             <dt>Coordinates</dt><dd>${lat}° N, ${lon}° E</dd>

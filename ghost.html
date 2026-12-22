@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ghost Population · Canopy</title>
+<title>Ghost Population · GhostWatch AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -53,10 +53,16 @@
           <div class="g-scroll"><table class="tbl" id="g-pairs"></table></div>
           <div class="tbl-foot"><span id="g-count"></span><button class="btn btn--sm" type="button" id="g-more">Show all</button></div>
         </section>
-        <section class="card card--green" aria-labelledby="h-plan">
+        <section class="card card--green" id="plan" aria-labelledby="h-plan">
           <h2 id="h-plan">Where to send the field team</h2>
-          <p class="g-note" id="g-plannote"></p>
+          <label class="g-budget"><span>Budget <b id="g-units"></b></span><input type="range" id="g-budget" step="1"></label>
+          <p class="g-note" id="g-plannote" aria-live="polite"></p>
           <div class="g-scroll g-inset"><table class="tbl" id="g-plan"></table></div>
+        </section>
+        <section class="card card--white" id="equipment" aria-labelledby="h-equip">
+          <h2 id="h-equip">Equipment to check</h2>
+          <p class="g-note" id="g-equipnote"></p>
+          <div class="g-scroll"><table class="tbl" id="g-equip"></table></div>
         </section>
       </div>
       <div class="g-col">
@@ -91,7 +97,9 @@
 <script src="js/ghost-data.js"></script>
 <script src="js/components.js"></script>
 <script src="js/backend.js"></script>
+<script src="js/fuse.js"></script>
 <script src="js/uploads.js"></script>
+<script src="js/planner.js"></script>
 <script src="js/ghost.js"></script>
 </body>
 </html>

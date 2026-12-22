@@ -1,7 +1,7 @@
 /* Canopy — Ghost Population page. All numbers come from js/ghost-data.js, written by ghost/analyse.py. */
 Canopy.ready.then(function () {
   const C = window.Canopy, G = window.GHOST, $ = (s) => document.querySelector(s);
-  if (C.backend) C.backend.bannerHTML = () => '<div class="banner">Results from the organisers’ simulated detector data for 120 sites. No real animals or places.</div>';
+  if (C.backend) C.backend.bannerHTML = () => '<div class="banner">Results from the organisers’ simulated detector data for 120 sites, not real Tamil Nadu surveys.</div>';
   C.mountShell('ghost', `<div class="hello"><h1>Ghost Population</h1><span class="muted">Is a species gone, or just no longer detected?</span></div>`);
 
   const pct = (v) => `${Math.round(v * 100)}%`;
@@ -121,10 +121,23 @@ Canopy.ready.then(function () {
   };
   $('#g-site').onchange = drawSite;
 
-  /* field plan */
-  const used = G.plan.reduce((a, p) => a + p.cost, 0), F = V.field_plan;
-  $('#g-plannote').textContent = `${G.plan.length} BLIND sites for ${used} of ${G.budget} resource units: ${REG.map((r) => `${G.plan.filter((p) => p.region === r).length} in ${title(r)}`).join(', ')}. This is the best possible set for settling doubtful losses, with species of higher conservation weight counted more. Tested on the known sites, the same method beat ${pct(F.better_than_random)} of 200 random plans with the same budget.`;
-  $('#g-plan').innerHTML = `<thead><tr><th>Site</th><th>Region</th><th>Look first for</th><th class="num">Value</th><th class="num">Units</th></tr></thead><tbody>${G.plan.map((p) => `<tr data-site="${p.site_id}"><td><button type="button" class="btn-text">${p.site_id}</button></td><td>${title(p.region)}</td><td>${p.check_first.replace(/ /g, ', ')}</td><td class="num">${p.value.toFixed(1)}</td><td class="num">${p.cost}</td></tr>`).join('')}</tbody>`;
+  /* field plan: the published plan at the mission's budget, worked out again here for any other */
+  const F = V.field_plan, sum = (a, k) => a.reduce((t, x) => t + x[k], 0), ALL = { cost: sum(G.sites, 'cost'), value: sum(G.sites, 'value') };
+  const slider = $('#g-budget');
+  slider.min = window.leastBudget(G.sites, G.min_per_region); slider.max = 60; slider.value = G.budget;
+  const drawPlan = () => {
+    const budget = +slider.value, plan = window.planSites(G.sites, budget, G.min_per_region), used = sum(plan, 'cost');
+    $('#g-units').textContent = `${budget} units${budget === G.budget ? ' (mission budget)' : ''}`;
+    slider.setAttribute('aria-valuetext', `${budget} units`);
+    $('#g-plannote').textContent = `Visit ${plan.length} sites for ${used} units: ${REG.map((r) => `${plan.filter((p) => p.region === r).length} in ${title(r)}`).join(', ')}. That covers ${pct(sum(plan, 'value') / ALL.value)} of what is still in doubt for ${pct(used / ALL.cost)} of the cost of visiting all ${G.sites.length} sites.${budget === G.budget ? ` On the known sites, this method beat ${pct(F.better_than_random)} of 200 random plans.` : ''}`;
+    $('#g-plan').innerHTML = `<thead><tr><th>Site</th><th>Region</th><th>Look first for</th><th class="num">Value</th><th class="num">Units</th></tr></thead><tbody>${plan.map((p) => `<tr data-site="${p.id}"><td><button type="button" class="btn-text">${p.id}</button></td><td>${title(p.region)}</td><td>${p.check.join(', ')}</td><td class="num">${p.value.toFixed(1)}</td><td class="num">${p.cost}</td></tr>`).join('')}</tbody>`;
+  };
+  slider.oninput = drawPlan; drawPlan();
+
+  /* equipment */
+  const EQ = G.equipment, down = EQ.filter((q) => q.recorder_silent + q.camera_silent >= 3);
+  $('#g-equipnote').textContent = `${down.length} of ${EQ.length} sites had 3 or more surveys with no recording at all in the last period. Repair these before reading silence there as a missing species.`;
+  $('#g-equip').innerHTML = `<thead><tr><th>Site</th><th>Region</th><th class="num">Silent recorder</th><th class="num">Silent camera</th><th class="num">Time recorded</th></tr></thead><tbody>${EQ.slice(0, 8).map((q) => `<tr><td><b>${q.site_id}</b></td><td>${title(q.region)}</td><td class="num">${q.recorder_silent} of 6</td><td class="num">${q.camera_silent} of 6</td><td class="num">${pct(q.time_recorded)}</td></tr>`).join('')}</tbody>`;
 
   /* regions */
   $('#g-regions').innerHTML = G.regions.map((r, i) => `<div class="g-reg"><div class="g-reg__top"><span>${i + 1}. ${title(r.region)}</span><span>${Math.round(r.priority * 100)} / 100</span></div>
@@ -150,7 +163,7 @@ Canopy.ready.then(function () {
   const n = (v) => v.toLocaleString('en-IN');
   $('#g-datanote').textContent = `${n(G.counts.repairs)} problems were found and logged, such as mixed spellings, repeated rows and impossible values. Another ${n(G.counts.silent)} results were set aside, nearly all from devices that recorded nothing: that is no evidence of absence.`;
   $('#g-repairs').innerHTML = `<thead><tr><th>File</th><th>Problem</th><th class="num">Count</th><th>What was done</th></tr></thead><tbody>${G.repairs.map((r) => `<tr><td>${r.file}</td><td>${C.esc(r.issue)}</td><td class="num">${n(r.count)}</td><td>${C.esc(r.action)}</td></tr>`).join('')}</tbody>`;
-  $('#g-files').innerHTML = [['presence_probability.csv', 'Presence probability, every site, species and period'], ['site_species_verdicts_blind.csv', 'Findings for each BLIND site and species'], ['regional_trends_blind.csv', 'Regional trends'], ['region_priority.csv', 'Region priority'], ['field_plan.csv', 'Field plan'], ['data_repairs.csv', 'Data repairs']]
+  $('#g-files').innerHTML = [['presence_probability.csv', 'Presence probability, every site, species and period'], ['site_species_verdicts_blind.csv', 'Findings for each BLIND site and species'], ['regional_trends_blind.csv', 'Regional trends'], ['region_priority.csv', 'Region priority'], ['field_plan.csv', 'Field plan'], ['equipment_to_check.csv', 'Equipment to check, all sites'], ['data_repairs.csv', 'Data repairs']]
     .map(([f, l]) => `<li><a href="ghost/out/${f}" download>${l}</a></li>`).join('');
 
   drawPairs(); openSite(G.plan[0].site_id);

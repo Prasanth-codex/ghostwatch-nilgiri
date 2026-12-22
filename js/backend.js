@@ -29,14 +29,14 @@
   B.explain = (err) => {
     const m = (err && (err.message || err.error_description || String(err))) || '';
     if (/invalid login credentials/i.test(m)) return 'That email and password don’t match an account.';
-    if (/email not confirmed/i.test(m)) return 'Confirm your email first. The link from Canopy is in your inbox.';
+    if (/email not confirmed/i.test(m)) return 'Confirm your email first. The link from GhostWatch AI is in your inbox.';
     if (/already registered|already exists/i.test(m)) return 'An account with this email already exists. Sign in instead, or reset your password.';
     if (/password should be at least/i.test(m)) return 'Use at least 10 characters for the password.';
     if (/rate limit|too many/i.test(m)) return 'Too many attempts. Wait a minute and try again.';
     if (/row-level security|permission denied|violates row|coerce the result to a single|PGRST116/i.test(m)) return B.profile && !B.profile.approved
       ? 'Your account is waiting for approval by the station coordinator, so changes aren’t saved yet.'
       : 'Your role doesn’t allow this change.';
-    if (/failed to fetch|network/i.test(m)) return 'Can’t reach the Canopy server. Check your connection and try again.';
+    if (/failed to fetch|network/i.test(m)) return 'Can’t reach the GhostWatch AI server. Check your connection and try again.';
     return m || 'Something went wrong. Try again.';
   };
 

@@ -1,8 +1,8 @@
-# Canopy: AI-assisted biodiversity monitoring for the Nilgiri Biosphere
+# GhostWatch AI: reliable biodiversity intelligence for Tamil Nadu's forests
 
 > **Summary for reviewers**
-> Canopy is a working web platform plus an AI pipeline that turns acoustic-recorder clips and camera-trap photos from the Nilgiris into verified species observations.
-> Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The Canopy dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. Upload a recording or photo and it is analysed by the real models, appears on the dashboard with its own spectrogram or photo, and is grouped with similar unknowns. Until then the dashboard shows a clearly labelled sample season of invented data; the two are never mixed.
+> GhostWatch AI combines wildlife recordings, camera-trap photos and ecological information in one platform. It identifies known and unfamiliar species, separates real declines from missed detections, and recommends where a field team should go first with the resources it has. (Earlier versions, the site address and some file names use the project's first name, Canopy.)
+> Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. Upload a recording or photo and it is analysed by the real models, appears on the dashboard with its own spectrogram or photo, and is grouped with similar unknowns. Until then the dashboard shows a clearly labelled sample season of invented data; the two are never mixed.
 > Every claim below points to the file that implements it.
 
 **Live demo:** https://canopy-nilgiri.vercel.app
@@ -27,7 +27,19 @@
 
 ## 1. Problem
 
-Field teams in the Nilgiri Biosphere Reserve collect thousands of hours of audio and tens of thousands of camera-trap images each season. Manual review takes months. Fully automatic classifiers fail in four specific ways:
+Tamil Nadu runs several wildlife monitoring and conservation programmes, but fewer recorded sightings do not always mean fewer animals. Coverage is incomplete, equipment fails, weather and noise interfere, and sound, photo and habitat records sit apart. Unidentified observations pile up, and field teams are sent out without knowing which visit matters most.
+
+| Problem | What GhostWatch AI does | Where |
+|---|---|---|
+| Fewer sightings may not be a real decline | Separates real losses from species that only went undetected, with a probability for each | Dashboard, **Ghost Population** page |
+| Equipment failures and gaps in coverage | Lists sites whose recorders or cameras fell silent, and never counts silence from a dead device as absence | **Equipment to check** |
+| Sound, photos and ecology kept apart | A recording and a photo of the same species, at the same site within a day, support each other. Location records and habitat are part of the evidence | [`js/fuse.js`](js/fuse.js), observation page |
+| Unidentified observations | Flagged as possible unknowns, grouped by similarity and queued for an expert | **Unknown Clusters**, **Investigation Queue** |
+| Limited field resources | Picks the best set of sites for any budget. At 30 units it covers 44% of the remaining doubt for 17% of the cost of visiting every site | **Where to send the field team** |
+
+The change analysis runs on the organisers' simulated 120-site survey, because no real multi-year Tamil Nadu survey was available. Uploaded files are analysed separately and don't feed into it yet.
+
+The first region covered is the Nilgiri Biosphere Reserve. Fully automatic classifiers fail there in four specific ways:
 
 | Failure | Example in the Nilgiris | Consequence |
 |---|---|---|
@@ -43,7 +55,7 @@ Field teams in the Nilgiri Biosphere Reserve collect thousands of hours of audio
                                                                    ├─► predictions with confidence (ml/predict.py)
  camera traps ─► MegaDetector + SpeciesNet, geofenced to India ────┘               │
                                                                                    ▼
-          scored against labelled data (ml/evaluate.py)        Canopy web platform
+          scored against labelled data (ml/evaluate.py)        GhostWatch AI      
           precision · recall · F1 · per species · confusions   review queue · evidence · unknown clusters
                                                                out-of-range flags · role-based access
 ```
@@ -59,7 +71,7 @@ Implemented in [`ml/`](ml/).
 | Audio classification | BirdNET (via `birdnetlib`), species list restricted by latitude/longitude (default: Ooty 11.41 N, 76.70 E) and optional date | [`ml/predict.py`](ml/predict.py), `predict_audio` |
 | Camera-trap detection + classification | MegaDetector finds animals / people / vehicles; SpeciesNet names the species; geofenced to India (`--country IND`) | [`ml/predict.py`](ml/predict.py), `predict_images` |
 | Noise and non-animal handling | Blank, human, vehicle and noise outcomes kept as their own labels, never forced into a species | [`ml/labels.py`](ml/labels.py), `NON_ANIMAL` |
-| Name harmonisation | Scientific names, common names, old synonyms (e.g. *Trochalopteron* → *Montecincla*) and Canopy IDs all map to one key | [`ml/labels.py`](ml/labels.py), `CANOPY_SPECIES`, `best_key` |
+| Name harmonisation | Scientific names, common names, old synonyms (e.g. *Trochalopteron* → *Montecincla*) and dashboard IDs all map to one key | [`ml/labels.py`](ml/labels.py), `CANOPY_SPECIES`, `best_key` |
 | Nilgiri corrections | Adds back endemics BirdNET's location filter drops; reads BirdNET's Palani laughingthrush as the Nilgiri laughingthrush | [`ml/labels.py`](ml/labels.py), `ALWAYS_ALLOW`, `BIRDNET_PROXIES` |
 | Species not expected here | A confident match to a species outside the site's list is shown as **ambiguous, not expected here**, never as known | [`ml/engine.py`](ml/engine.py), `analyze` |
 | Is there a call at all? | Measures how far the loudest moment rises above the clip's own background, so static that BirdNET "recognises" is filtered as noise | [`ml/evidence.py`](ml/evidence.py), `contrast_db`, `is_tonal` |
@@ -100,7 +112,7 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
 - **Grouping cut-offs:** measured on the same few public files. Photos: altered copies of one photo 0.90-0.98 similar, different subjects at most 0.57, cut-off 0.70. Audio: same species 0.72-0.76, different species 0.52-0.73, cut-off 0.74. The audio figures come from only 7 clips and the gap is narrow, so audio grouping is provisional.
-- **Automated tests:** 55 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+- **Automated tests:** 55 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 6 ([`js/tests/`](js/tests/)) for combined evidence and the planner, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
 
 ## Bonus mission: The Ghost Population
 
@@ -119,7 +131,7 @@ Open **Ghost Population** in the menu ([`ghost.html`](ghost.html)). The analysis
 
 **Accuracy on known (CAL) sites**, 10-fold cross-validation with whole sites held out:
 
-| Check | Raw detections | Canopy |
+| Check | Raw detections | GhostWatch AI |
 |---|---|---|
 | Presence calls correct | 74.3% | **90.4%** |
 | Presence calls correct in W3 | 65.8% | **87.3%** |
@@ -142,6 +154,7 @@ Presence AUC is 0.970 and the Brier score is 0.069.
 ```
 ml\.venv\Scripts\python ghost\analyse.py
 ml\.venv\Scripts\python -m unittest discover -s ghost\tests
+node --test js/tests/logic.test.js
 ```
 Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost/requirements.txt)). The organisers' six CSV files are not in this repository: put them in `ghost\data`, or point to them with `--data <folder>`.
 
@@ -152,8 +165,10 @@ Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost
 | **To review** | Filter predictions by status (known / ambiguous / unknown), source (audio / camera / both) and site | [`js/dashboard.js`](js/dashboard.js), `renderFilters`, `renderResults` |
 | **Why this prediction** | Explains each prediction's confidence across audio, image and habitat evidence | `renderConf` |
 | **Listen** | Uploads: the file's real spectrogram and sound, with BirdNET's detections boxed. Sample season: drawn spectrograms with example noise regions | `renderAudio` |
-| **Camera traps** | Frames with detection boxes. In the sample season, each frame is paired with the audio event recorded at the same moment (matching of new pipeline output by time is on the [Roadmap](#11-roadmap)) | `renderCamera`; `match` field in [`js/data.js`](js/data.js) |
+| **Camera traps** | Frames with detection boxes. In the sample season, each frame is paired with the audio event recorded at the same moment  | `renderCamera`; `match` field in [`js/data.js`](js/data.js) |
 | **Your uploads** | Real results on every panel: spectrogram, playback, photo with boxes, evidence, review status and notes. Kept only in the visitor's browser (IndexedDB) | [`js/uploads.js`](js/uploads.js) |
+| **Combined evidence** | An uploaded recording and photo of the same species, same site and within a day become one stronger result. Without file times the match is shown but confidence is not raised | [`js/fuse.js`](js/fuse.js) |
+| **Budget planner** | Best field sites for any budget, exact, with at least two in each region | [`js/planner.js`](js/planner.js) |
 | **Unknown clusters** | Uploads: groups and map positions computed from the files' fingerprints, with nearest known upload. Sample season: illustrative | [`ml/cluster.py`](ml/cluster.py), `renderScatter` |
 | **Investigate next** | Ranked queue of what most needs a human decision | `renderQueue`; `queue_items` table |
 | **Out-of-range flags** | Species detected outside known range; reviewers vote | `out_of_range` column, flag votes |
@@ -199,7 +214,8 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
   - Nilgiri pipit: likely to be reported as Paddyfield pipit.
   - Wood pigeon: no stand-in.
 - **Location filter under-predicts endemics:** BirdNET's own species list for Ooty leaves out the Nilgiri flycatcher and the sholakilis, so the pipeline adds them back (`ALWAYS_ALLOW`).
-- **Audio and photos are not combined yet:** each upload is judged on its own file plus the location. The combined scores in the sample season are illustrative.
+- **Combining sound and photo is a simple rule:** it assumes the two sources make mistakes independently, and it has not been measured on real paired field data. The combined scores in the sample season are illustrative.
+- **Uploads and the change analysis are separate:** a few uploads cannot show a population trend, so uploads do not change the Ghost Population results.
 - **One result per file:** a clip with several species shows all detections on the spectrogram but gets one status, from the best match.
 - **Uploads need the analysis service,** which runs on a laptop during demos. Saved results stay viewable when it is offline.
 - **Coarse camera labels:** SpeciesNet sometimes returns only a genus or family. These are kept at that level and never guessed down to a species.
@@ -237,6 +253,9 @@ index.html, login.html, signup.html, reset.html   sign-in flow
 dashboard.html, observation.html                  review dashboard and evidence pages
 js/backend.js      Supabase auth and data access
 js/dashboard.js    dashboard panels
+js/fuse.js         combines a recording and a photo of one species
+js/planner.js      best field sites for a budget
+js/tests/          6 automated tests
 js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
@@ -262,7 +281,7 @@ ml/requirements.txt  pinned versions
 2. **Add a frog call classifier** for Western Ghats amphibians.
 3. **Learn from reviewers:** feed every human correction back as training data, so accuracy improves each season.
 4. **Share uploads between reviewers** by storing results in the database instead of one browser.
-5. **Match audio and camera detections by time and site,** so a call and a photo of the same animal support each other's confidence.
+5. **Run the change analysis on real Tamil Nadu surveys,** fed by the recordings and photos the platform identifies.
 
 ## Tech stack
 HTML / CSS / JavaScript · Supabase (PostgreSQL, Auth, Storage, row-level security) · Vercel · Python 3.11 · PyTorch (CUDA) · BirdNET · MegaDetector + SpeciesNet

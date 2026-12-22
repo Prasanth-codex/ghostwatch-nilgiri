@@ -87,3 +87,6 @@
   .g-tr--axis > :first-child, .g-tr--axis > :last-child { display: none; }
   .g-multi--3 { grid-template-columns: minmax(0, 1fr); }
 }
+
+.g-budget { display: grid; gap: 6px; margin: 0 0 12px; font-size: 13px; }
+.g-budget input { width: 100%; accent-color: var(--g-model); height: 24px; cursor: pointer; }

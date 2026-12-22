@@ -15,3 +15,5 @@ ghost/data
 ghost/tests
 ghost/*.py
 ghost/requirements.txt
+
+js/tests

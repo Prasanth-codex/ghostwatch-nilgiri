@@ -262,6 +262,13 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
     firmware = [{'firmware': f, 'hit_rate': e[e.occupied == 1].reported_detection.mean(), 'false_alarm': e[e.occupied == 0].reported_detection.mean()}
                 for f, e in d[d.wave.isin(['W2', 'W3'])].groupby('firmware')]
 
+    # ---- equipment: which devices were silent or cut short in the last period (6 surveys of each kind per site)
+    last = s[s.wave == WAVES[-1]].assign(silent=lambda x: x.active_minutes == 0, share=lambda x: x.active_minutes / x.scheduled_minutes)
+    e = last.pivot_table(index='site_id', columns='modality', values='silent', aggfunc='sum')
+    equipment = pd.DataFrame({'site_id': e.index, 'region': G.site_table.region.loc[e.index].to_numpy(), 'recorder_silent': e.audio.to_numpy(int), 'camera_silent': e.camera.to_numpy(int),
+                              'time_recorded': last.groupby('site_id').share.mean().loc[e.index].to_numpy()})
+    equipment = equipment.assign(total=equipment.recorder_silent + equipment.camera_silent).sort_values(['total', 'time_recorded'], ascending=[False, True]).drop(columns='total')
+
     # ---- files
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     I = np.indices(G.shape).reshape(3, -1)
@@ -273,6 +280,7 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
     pd.DataFrame(trends).drop(columns=['model_by_wave', 'raw_by_wave']).round(4).to_csv(out / 'regional_trends_blind.csv', index=False)
     pd.DataFrame(regions).round(4).to_csv(out / 'region_priority.csv', index=False)
     plan.round(4).to_csv(out / 'field_plan.csv', index=False)
+    equipment.round(4).to_csv(out / 'equipment_to_check.csv', index=False)
     D['log'].to_csv(out / 'data_repairs.csv', index=False)
 
     def tidy(x):
@@ -290,10 +298,10 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
         'waves': WAVES, 'budget': BUDGET, 'min_per_region': MIN_PER_REGION, 'counts': {'cal': len(G.cal), 'blind': len(blind), 'results': len(G.obs), 'silent': G.n_silent,
                                                                                     'repairs': int(D['log']['count'].sum())},
         'species': [{'id': k, 'guild': r.guild, 'weight': r.conservation_weight, 'audio': r.audio_suitability, 'camera': r.camera_suitability} for k, r in G.species_table.iterrows()],
-        'sites': [{'id': G.sites[i], 'region': region[i], 'elevation': int(table.elevation_m.iloc[i]), 'cost': int(cost[i]), 'value': value[i], 'pick': i in pick,
+        'sites': [{'id': G.sites[i], 'region': region[i], 'elevation': int(table.elevation_m.iloc[i]), 'cost': int(cost[i]), 'value': value[i], 'pick': i in pick, 'check': [G.species[k] for k in np.argsort(-bits[i] * weight)[:3]],
                    'p': p[i], 'low': lo[i], 'high': hi[i], 'hits': G.hits[i].astype(int), 'usable': G.usable[i, 0].astype(int), 'canopy': G.hab[i, :, 0], 'disturbance': G.hab[i, :, 2]} for i in blind],
         'pairs': pairs.drop(columns=['region', 'conservation_weight']).to_dict('records'),
-        'trends': trends, 'richness': rich, 'regions': regions, 'plan': plan.to_dict('records'), 'effort': effort, 'firmware': firmware,
+        'trends': trends, 'richness': rich, 'regions': regions, 'plan': plan.to_dict('records'), 'effort': effort, 'firmware': firmware, 'equipment': equipment.to_dict('records'),
         'repairs': D['log'].to_dict('records'), 'validation': check})
     if js:
         Path(js).write_text('/* Written by ghost/analyse.py. Do not edit by hand. */\nwindow.GHOST = ' + json.dumps(payload, separators=(',', ':')) + ';\n', encoding='utf-8')

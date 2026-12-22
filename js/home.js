@@ -30,6 +30,16 @@ Canopy.ready.then(function () {
   $('#stats').innerHTML = stats.map(([n, l, c]) =>
     `<a class="stat" href="analysis.html#p-results" style="--c:${c}"><span class="n">${n}</span><span class="l">${l}</span></a>`).join('');
 
+  /* disappearing, or just not detected? (js/ghost-data.js) */
+  const G = window.GHOST, lossy = (p) => /^(genuine|likely)_loss$/.test(p.verdict);
+  const gone = G.pairs.filter((p) => p.raw_detected[0] === '1' && p.raw_detected[3] === '0'), losses = G.pairs.filter(lossy);
+  $('#decide').innerHTML = [
+    [gone.filter((p) => !lossy(p)).length, `of ${gone.length} reported disappearances are not confirmed as losses`, ''],
+    [losses.filter((p) => !gone.includes(p)).length, 'likely losses that the detectors did not show', ''],
+    [G.equipment.filter((q) => q.recorder_silent + q.camera_silent >= 3).length, 'sites where equipment needs checking', '#equipment'],
+    [G.plan.length, `sites to visit first, within ${G.budget} resource units`, '#plan'],
+  ].map(([n, l, h]) => `<a class="stat" href="ghost.html${h}"><span class="n">${n}</span><span class="l">${l}</span></a>`).join('');
+
   /* insights */
   const open = D.QUEUE.filter((q) => !['Confirmed', 'Dismissed'].includes(q.status));
   const top = open[0];
