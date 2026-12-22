@@ -36,7 +36,7 @@ VERSION = '0.3.0'
 MAX_MB = {'audio': 200, 'image': 50}
 ORIGINS = [o.strip() for o in os.environ.get(
     'ALLOWED_ORIGINS',
-    'https://canopy-nilgiri.vercel.app,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173',
+    'https://ghostwatch-nilgiri.vercel.app,https://canopy-nilgiri.vercel.app,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173',
 ).split(',') if o.strip()]
 
 engine = Engine(audio=os.environ.get('CANOPY_AUDIO', '1') != '0',
@@ -45,7 +45,7 @@ model_lock = threading.Lock()  # the models are not thread-safe: one analysis at
 state = {'ready': False, 'error': None}
 
 app = FastAPI(title='Canopy analysis', version=VERSION)
-app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r'https://canopy-nilgiri(-[\w-]+)?\.vercel\.app',
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r'https://(?:ghostwatch|canopy)-nilgiri(-[\w-]+)?\.vercel\.app',
                    allow_methods=['GET', 'POST'], allow_headers=['*'])
 
 

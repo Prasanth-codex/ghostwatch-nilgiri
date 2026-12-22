@@ -6,7 +6,7 @@
 1. starts the analysis service on 127.0.0.1:7860 (or reuses one already running)
 2. opens a free Cloudflare quick tunnel to it (no account needed) and reads its https address
 3. checks the public address answers, writes it into js/config.js as analysisUrl
-4. redeploys the site to Vercel production, so canopy-nilgiri.vercel.app uses it
+4. redeploys the site to Vercel production, so ghostwatch-nilgiri.vercel.app uses it
 5. keeps running; Ctrl-C stops the tunnel and the service it started
 
 The quick-tunnel address changes every time, which is why step 3-4 run on each start.
@@ -129,7 +129,7 @@ def main():
     set_analysis_url(url)
     print('js/config.js updated')
     if not a.no_deploy:
-        print('redeploying https://canopy-nilgiri.vercel.app ...')
+        print('redeploying https://ghostwatch-nilgiri.vercel.app ...')
         if deploy():
             print('  deployed')
         else:

@@ -157,11 +157,11 @@ class Service(unittest.TestCase):
             self.assertEqual(r.status_code, 422, r.text)
 
     def test_cors_only_for_canopy(self):
-        ok = self.client.options('/analyze', headers={'Origin': 'https://canopy-nilgiri.vercel.app',
+        ok = self.client.options('/analyze', headers={'Origin': 'https://ghostwatch-nilgiri.vercel.app',
                                                       'Access-Control-Request-Method': 'POST'})
         bad = self.client.options('/analyze', headers={'Origin': 'https://evil.example',
                                                        'Access-Control-Request-Method': 'POST'})
-        self.assertEqual(ok.headers.get('access-control-allow-origin'), 'https://canopy-nilgiri.vercel.app')
+        self.assertEqual(ok.headers.get('access-control-allow-origin'), 'https://ghostwatch-nilgiri.vercel.app')
         self.assertIsNone(bad.headers.get('access-control-allow-origin'))
 
 

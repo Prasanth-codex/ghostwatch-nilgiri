@@ -27,7 +27,7 @@ Run the commands from the `prototype` folder.
 
 ## Uploads on the live site (analysis service)
 
-Uploads on https://canopy-nilgiri.vercel.app are analysed by `server/app.py`, running on this
+Uploads on https://ghostwatch-nilgiri.vercel.app are analysed by `server/app.py`, running on this
 laptop's GPU and reached through a free Cloudflare quick tunnel. To bring it up:
 
     ml\.venv\Scripts\python scripts\go_live.py

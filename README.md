@@ -5,7 +5,7 @@
 > Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. Upload a recording or photo and it is analysed by the real models, appears on the dashboard with its own spectrogram or photo, and is grouped with similar unknowns. Until then the dashboard shows a clearly labelled sample season of invented data; the two are never mixed.
 > Every claim below points to the file that implements it.
 
-**Live demo:** https://canopy-nilgiri.vercel.app. Choose **Explore as a guest** to look around without an account.
+**Live demo:** https://ghostwatch-nilgiri.vercel.app. Choose **Explore as a guest** to look around without an account.
 
 ---
 

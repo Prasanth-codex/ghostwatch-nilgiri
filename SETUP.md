@@ -23,8 +23,8 @@ Until `js/config.js` has your project's details, the site runs on built-in demo 
 
 ## 4. Auth settings
 **Authentication → URL Configuration**
-- Site URL: `https://canopy-nilgiri.vercel.app`
-- Redirect URLs: add `https://canopy-nilgiri.vercel.app/**` and `http://localhost:5173/**`
+- Site URL: `https://ghostwatch-nilgiri.vercel.app`
+- Redirect URLs: add `https://ghostwatch-nilgiri.vercel.app/**` and `http://localhost:5173/**`
 
 **Authentication → Providers → Email**: leave on. Switch "Confirm email" off so people can use the site as soon as they sign up; leaving it on requires your own SMTP (below).
 
