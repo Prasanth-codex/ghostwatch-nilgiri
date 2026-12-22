@@ -5,7 +5,6 @@ ml/.venv/
 ml/samples/
 __pycache__/
 ml/models/cache_*.npz
-build/
 
 # the organisers' files: used for checking only, never published
 ghost/data/

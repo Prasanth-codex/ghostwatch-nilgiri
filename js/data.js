@@ -202,32 +202,8 @@ window.CANOPY = (function () {
     { id: 'U-15', kind: 'cluster', group: 'Rhacophoridae ?', novelty: .61, heard: 19, sites: 1, fit: .69, status: 'Under review', who: ['SM', 'S. Menon'], reason: 'Only after rain >12 mm; single stream at Bangitappal', siteIds: ['bangitappal'] },
     { id: 'OBS-1219-0391', kind: 'obs', group: 'Anthus sp. — conflict', novelty: .42, heard: 3, sites: 1, fit: .77, status: 'New', who: ['NT', 'N. Thomas'], reason: 'Audio and image disagree: A. nilghiriensis vs A. rufulus', siteIds: ['mukurthi'] },
     { id: 'U-03', kind: 'cluster', group: 'Gryllidae ?', novelty: .47, heard: 506, sites: 4, fit: .55, status: 'Under review', who: null, reason: 'Broadband trill, likely insect; 61% overlap with chorus band', siteIds: ['upperbhavani', 'avalanche', 'mukurthi', 'bangitappal'] },
-    { id: 'U-09', kind: 'cluster', group: 'Ficedula nigrorufa', novelty: .21, heard: 44, sites: 2, fit: .9, status: 'Confirmed', who: ['SM', 'S. Menon'], reason: 'Juvenile call of black-and-orange flycatcher; added to library 12 Dec', siteIds: ['avalanche', 'mukurthi'] },
     { id: 'U-18', kind: 'cluster', group: 'Unresolved', novelty: .39, heard: 12, sites: 2, fit: .12, status: 'Dismissed', who: ['AK', 'A. Kurian'], reason: 'Matches recorder AV-03 power-supply hum, 50 Hz harmonics', siteIds: ['avalanche', 'upperbhavani'] },
   ];
 
-  /* ---------- trends ---------- */
-  const WEEKS = ['W40', 'W41', 'W42', 'W43', 'W44', 'W45', 'W46', 'W47', 'W48', 'W49', 'W50', 'W51'];
-  const WEEK_START = ['29 Sep', '6 Oct', '13 Oct', '20 Oct', '27 Oct', '3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec'];
-  const RICHNESS = [41, 44, 46, 45, 49, 52, 51, 55, 58, 57, 61, 63];
-  const UNKNOWNS = [1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5];
-  const ACTIVITY = {
-    nlt: [0, 0, 0, 0, 0, 2, 14, 22, 17, 9, 6, 4, 3, 3, 4, 6, 10, 15, 8, 1, 0, 0, 0, 0],
-    mwt: [0, 0, 0, 0, 1, 9, 20, 13, 6, 3, 2, 1, 1, 1, 2, 4, 9, 14, 6, 0, 0, 0, 0, 0],
-    u07: [9, 6, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 11, 18, 21, 17, 13],
-    tahr: [0, 0, 0, 0, 0, 1, 5, 9, 8, 6, 4, 3, 2, 2, 3, 5, 8, 7, 2, 0, 0, 0, 0, 0],
-    gaur: [4, 5, 6, 5, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 4, 6, 7, 6, 5, 4],
-  };
-  const CORR = [
-    { k: 'Temperature', r: .42, unit: '°C' },
-    { k: 'Rainfall', r: -.31, unit: 'mm' },
-    { k: 'Elevation', r: .58, unit: 'm' },
-  ];
-  const FLAGS = [
-    { obs: 'OBS-1218-0302', sp: 'tahr', where: 'Doddabetta · 2,637 m', why: '4.2 km NE of nearest 2025 record; no grassland corridor mapped', lean: 'error', p: [.46, .54] },
-    { obs: 'OBS-1219-0377', sp: 'u07', where: 'Upper Bhavani · 2,105 m', why: 'Raorchestes not previously logged below 2,150 m in this catchment', lean: 'expansion', p: [.28, .72] },
-    { obs: 'OBS-1219-0352', sp: 'sambar', where: 'Doddabetta · 2,637 m', why: 'Highest sambar record this season; +180 m over previous', lean: 'expansion', p: [.2, .8] },
-  ];
-
-  return { SITES, SPECIES, REC, FRAMES, OBS, CLUSTERS, KNOWN_CLUSTERS, NOISE_CLOUDS, QUEUE, WEEKS, WEEK_START, RICHNESS, UNKNOWNS, ACTIVITY, CORR, FLAGS };
+  return { SITES, SPECIES, REC, FRAMES, OBS, CLUSTERS, KNOWN_CLUSTERS, NOISE_CLOUDS, QUEUE };
 })();

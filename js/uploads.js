@@ -160,7 +160,7 @@
     const loners = OBS.filter((o) => o.status === 'unknown' && !o.cluster).length, noise = count('noise');
     const top = Object.values(CLUSTERS).sort((a, b) => b.detections - a.detections)[0];
     Object.assign(D, {
-      OBS, REC, FRAMES, CLUSTERS, QUEUE, SPECIES: { ...D.SPECIES, ...SPECIES }, KNOWN_CLUSTERS: [], FLAGS: [],
+      OBS, REC, FRAMES, CLUSTERS, QUEUE, SPECIES: { ...D.SPECIES, ...SPECIES }, KNOWN_CLUSTERS: [],
       NOISE_CLOUDS: ['audio', 'image'].filter((k) => groups.points.some((p) => p.kind === k)).map((k, i, a) => [k === 'audio' ? 'Sounds' : 'Photos', [a.length === 1 ? 50 : i ? 75 : 25, 6]]),
       POINTS: groups.points.filter((p) => real[p.id] && real[p.id].status !== 'noise').map((p) => { const o = real[p.id]; return { id: p.id, x: p.x, y: p.y, s: o.status, sp: o.sp, site: o.site, cl: o.cluster, title: `${SPECIES[o.sp].common} · ${o.file}` }; }),
       HEADLINE: { species_confirmed: known.size, possible_unknowns: clusters.length + loners, ambiguous: count('ambiguous'), noise_filtered: noise, noise_share: OBS.length ? Math.round(noise / OBS.length * 100) : 0 },

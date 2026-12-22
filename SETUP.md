@@ -1,6 +1,6 @@
 # Connecting GhostWatch AI to Supabase
 
-Until `js/config.js` has your project's details, Canopy runs on built-in demo data and nothing is saved.
+Until `js/config.js` has your project's details, the site runs on built-in demo data and nothing is saved.
 
 ## 1. Create the project
 1. Sign in at https://supabase.com and create a project (region: **Mumbai (ap-south-1)** is closest to the Nilgiris).
@@ -44,7 +44,7 @@ where id = (select id from auth.users where email = 'someone@example.org');
 People who sign in this way start as students.
 
 ## What each role can do
-| | Read | Mark noise / unknown, vote on range flags, propose cluster names, upload | Notes | Confirm cluster names |
+| | Read | Mark noise / unknown, propose cluster names, upload | Notes | Confirm cluster names |
 |---|---|---|---|---|
 | Read-only (`approved = false`) | yes, sensitive species hidden | — | — | — |
 | Student | yes, sensitive species hidden | — | yes | — |

@@ -10,6 +10,18 @@
     return [h, m, sec].map((v) => String(v).padStart(2, '0')).join(':');
   };
 
+  /* ---------- counts: always taken from the records on screen, never typed in ---------- */
+  C.openQueue = () => D.QUEUE.filter((q) => !['Confirmed', 'Dismissed'].includes(q.status));
+  C.headline = () => {
+    if (D.HEADLINE) return D.HEADLINE;                      // worked out by js/uploads.js for a visitor's own files
+    const n = (s) => D.OBS.filter((o) => o.status === s).length;
+    return {
+      species_confirmed: new Set(D.OBS.filter((o) => o.status === 'known').map((o) => o.sp)).size,
+      possible_unknowns: Object.values(D.CLUSTERS).filter((c) => !['Confirmed', 'Dismissed'].includes(c.status)).length,
+      ambiguous: n('ambiguous'), noise_filtered: n('noise'), noise_share: D.OBS.length ? Math.round(n('noise') / D.OBS.length * 100) : 0,
+    };
+  };
+
   /* ---------- app shell ---------- */
   C.mountShell = (active, topbarHTML) => {
     const B = C.backend || {}, P = B.profile || {};
@@ -17,21 +29,20 @@
     const name = P.full_name || 'Signed in';
     const me = { name, initials: name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?',
       line: [ROLE[P.role] || '', P.region && D.SITES[P.region] ? D.SITES[P.region].name : '', P.approved === false ? 'pending approval' : ''].filter(Boolean).join(' · ') };
-    const n = D.NAV || {};   // real counts when showing uploads
+    const n = D.NAV || { recordings: Object.keys(D.REC).length, camera: Object.keys(D.FRAMES).length, clusters: Object.keys(D.CLUSTERS).length, queue: C.openQueue().length };
     const nav = [
       ['dashboard', 'Dashboard', 'dashboard', 'dashboard.html', ''],
-      ['recordings', 'Recordings', 'mic', 'analysis.html#p-audio', n.recordings ?? '1,284'],
-      ['camera', 'Camera Traps', 'camera', 'analysis.html#p-camera', n.camera ?? '642'],
-      ['clusters', 'Unknown Clusters', 'cluster', 'analysis.html#p-clusters', n.clusters ?? '5', true],
-      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', n.queue ?? '6'],
+      ['recordings', 'Recordings', 'mic', 'analysis.html#p-audio', n.recordings],
+      ['camera', 'Camera Traps', 'camera', 'analysis.html#p-camera', n.camera],
+      ['clusters', 'Unknown Clusters', 'cluster', 'analysis.html#p-clusters', n.clusters, true],
+      ['queue', 'Investigation Queue', 'queue', 'analysis.html#p-queue', n.queue],
       ['ghost', 'Ghost Population', 'eyeoff', 'ghost.html', ''],
-      // Species Atlas and Reports are not built yet, so they are left out of the menu.
     ];
     document.getElementById('side').innerHTML = `
       <a class="wordmark" href="dashboard.html">GhostWatch AI<small>Nilgiri Biosphere · field station</small></a>
       <nav aria-label="Main">
         <span class="sc navlabel">Survey</span>
-        ${nav.map(([k, l, ic, href, n, rust]) => `<a href="${href}" ${k === active ? 'aria-current="page"' : ''} ${href === '#' ? 'data-stub' : ''}>${C.icon(ic)}<span>${l}</span><span class="count ${rust ? 'count--rust' : ''}">${n}</span></a>`).join('')}
+        ${nav.map(([k, l, ic, href, n, rust]) => `<a href="${href}" ${k === active ? 'aria-current="page"' : ''}>${C.icon(ic)}<span>${l}</span><span class="count ${rust ? 'count--rust' : ''}">${n}</span></a>`).join('')}
       </nav>
       <div class="side__foot">
         <div class="side__user"><span class="av">${C.esc(me.initials)}</span><div><b>${C.esc(me.name)}</b><small>${C.esc(me.line)}</small></div></div>
@@ -41,7 +52,6 @@
     document.getElementById('topbar').innerHTML = topbarHTML;
     if (B.bannerHTML) document.getElementById('topbar').insertAdjacentHTML('afterend', B.bannerHTML());
     document.querySelector('[data-signout]').onclick = () => (B.signOut ? B.signOut() : (location.href = 'login.html'));
-    document.querySelectorAll('[data-stub]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); C.toast(`${a.textContent.replace(/[\d,]+$/, '').trim()} isn't part of this prototype yet.`); }));
     // shortcut sheet
     const sheet = document.createElement('div');
     sheet.className = 'sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Keyboard shortcuts');

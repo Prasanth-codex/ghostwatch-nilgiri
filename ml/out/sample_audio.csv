@@ -1,8 +1,0 @@
-file,source,start_s,end_s,label,species_key,common_name,confidence
-soundscape.wav,audio,0.0,3.0,Poecile atricapillus,poecile atricapillus,Black-capped Chickadee,0.8141
-soundscape.wav,audio,9.0,12.0,Haemorhous mexicanus,haemorhous mexicanus,House Finch,0.6394
-soundscape.wav,audio,42.0,45.0,Junco hyemalis,junco hyemalis,Dark-eyed Junco,0.7375
-soundscape.wav,audio,54.0,57.0,Haemorhous mexicanus,haemorhous mexicanus,House Finch,0.6071
-soundscape.wav,audio,60.0,63.0,Junco hyemalis,junco hyemalis,Dark-eyed Junco,0.555
-soundscape.wav,audio,72.0,75.0,Haemorhous mexicanus,haemorhous mexicanus,House Finch,0.5638
-soundscape.wav,audio,111.0,114.0,Engine,noise,Engine,0.5168

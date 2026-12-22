@@ -5,7 +5,7 @@
 > Pretrained wildlife models (BirdNET, MegaDetector + SpeciesNet) make the first pass. The dashboard routes uncertain, out-of-range and unknown detections to the right human expert, enforces role-based data safety in the database, and keeps every decision with its evidence. Upload a recording or photo and it is analysed by the real models, appears on the dashboard with its own spectrogram or photo, and is grouped with similar unknowns. Until then the dashboard shows a clearly labelled sample season of invented data; the two are never mixed.
 > Every claim below points to the file that implements it.
 
-**Live demo:** https://canopy-nilgiri.vercel.app
+**Live demo:** https://canopy-nilgiri.vercel.app. Choose **Explore as a guest** to look around without an account.
 
 ---
 
@@ -85,20 +85,18 @@ Implemented in [`ml/`](ml/).
 
 ## 4. Evaluation and results
 
-Measured with [`ml/evaluate.py`](ml/evaluate.py) against the organisers' labelled dataset:
+Two parts of the platform make predictions, and they have been tested to different depths:
+
+| Part | Tested on | Result |
+|---|---|---|
+| **Change analysis** (is a species really gone?) | The organisers' 60 labelled sites, whole sites held out | Presence accuracy **90.4%**, against 74.3% for raw detections ([details](#bonus-mission-the-ghost-population)) |
+| **Species identification** (sound and photos) | Small public sample files only (below) | **Not yet scored on labelled Nilgiri recordings or photos: none were available** |
+
+The scorer for species identification is ready. With a labelled set it reports precision, recall, F1 and top-1 accuracy:
 
 ```
 ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth answers.csv --json ml\out\report.json
 ```
-
-| Metric | Score |
-|---|---|
-| Precision (micro) | _to be filled after evaluation_ |
-| Precision (macro, per-species mean) | _to be filled_ |
-| Recall | _to be filled_ |
-| F1 | _to be filled_ |
-| Top-1 accuracy | _to be filled_ |
-| Confidence cut-off | _to be filled_ |
 
 **Method:**
 - Scoring is **per file**: a file's predicted labels are the species detected at or above the confidence cut-off. Precision = correct labels ÷ predicted labels; recall = correct labels ÷ true labels.
@@ -171,10 +169,11 @@ Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost
 | **Budget planner** | Best field sites for any budget, exact, with at least two in each region | [`js/planner.js`](js/planner.js) |
 | **Unknown clusters** | Uploads: groups and map positions computed from the files' fingerprints, with nearest known upload. Sample season: illustrative | [`ml/cluster.py`](ml/cluster.py), `renderScatter` |
 | **Investigate next** | Ranked queue of what most needs a human decision | `renderQueue`; `queue_items` table |
-| **Out-of-range flags** | Species detected outside known range; reviewers vote | `out_of_range` column, flag votes |
+| **Not expected here** | A confident match to a species outside the site's expected list is held for review instead of being accepted | [`ml/engine.py`](ml/engine.py), `analyze`; `out_of_range` column |
+| **Export** | The review queue as a CSV file or a printable report (print, or save as PDF) | `printReport` in [`js/dashboard.js`](js/dashboard.js) |
 | **Observation record** | Full evidence page per observation, with reviewer notes and status history (model verdict vs. reviewed verdict) | [`observation.html`](observation.html); `observations.model_status` / `status` |
 | **Accounts** | Email sign-up, sign-in, password reset, optional Google / Microsoft institutional sign-in | [`js/backend.js`](js/backend.js), `signUp`, `oauth`, `resetPassword` |
-| **Offline demo mode** | Runs on a built-in December 2026 sample season when no database is configured | [`js/data.js`](js/data.js) |
+| **Guest mode** | Opens a built-in December 2026 sample season, with nothing written to the database. Every count on screen is worked out from the records shown | [`js/data.js`](js/data.js) |
 
 ## 6. Data safety and access control
 
@@ -184,7 +183,7 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 |---|---|
 | Guest (no account) | Browse the built-in sample season, upload and analyse files; changes to shared records aren't saved |
 | Student | Read, with **exact locations of sensitive species hidden**; add notes |
-| Field researcher / forest department | Mark noise and unknowns, vote on range flags, propose cluster names, upload |
+| Field researcher / forest department | Mark noise and unknowns, propose cluster names, upload |
 | Taxonomist | All of the above, plus confirm cluster names |
 | Coordinator (set in SQL) | Same as taxonomist, for whoever runs the station |
 
@@ -199,8 +198,8 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 |---|---|
 | **Problem relevance** | Built for a specific real problem: endemic-species monitoring in the Nilgiris, with real sites (Avalanche, Mukurthi, Upper Bhavani, Doddabetta, Bangitappal) and real endemic species |
 | **Technical depth** | A two-modality AI pipeline (audio + image), location and country filtering, label harmonisation, a reproducible evaluator, and a full-stack app with database-enforced security |
-| **AI performance** | Measured, not claimed: precision / recall / F1, per species, with a cut-off sweep ([section 4](#4-evaluation-and-results)) |
-| **Innovation** | Human-in-the-loop design: uncertainty routing, unknown clusters for possible new taxa, out-of-range voting, model-vs-human verdict tracking |
+| **AI performance** | Change analysis: 90.4% presence accuracy on held-out labelled sites, against 74.3% for raw detections. Species identification: scorer ready, not yet scored on labelled Nilgiri files ([section 4](#4-evaluation-and-results)) |
+| **Innovation** | Human-in-the-loop design: uncertainty routing, unknown clusters for possible new taxa, model-vs-human verdict tracking, field planning by information gained per unit of cost |
 | **Responsible AI** | Sensitive-species protection, honest uncertainty, no forced labels on unknowns, stated limitations ([section 8](#8-limitations)) |
 | **Completeness** | Working sign-in flow, dashboard, evidence pages, database schema, seed data, ML pipeline, evaluator, setup docs, live deployment |
 | **Reproducibility** | Single-command prediction and scoring, pinned setup steps, seed SQL generated from one source (`scripts/build-seed.mjs`) |
@@ -208,6 +207,7 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 
 ## 8. Limitations
 
+- **Species identification is unproven on local data:** it uses established models, but has not been scored on labelled Nilgiri recordings or photos.
 - **Frogs:** BirdNET does not cover Western Ghats frogs such as the Nilgiri bush frog (*Raorchestes tinniens*), so the pipeline will not report them. In the dashboard, unidentified frog calls are shown as unknown clusters for human review (sample season).
 - **Nilgiri endemics missing from BirdNET 2.4:** it has no class for the Nilgiri laughingthrush, Nilgiri pipit or Nilgiri wood pigeon.
   - Laughingthrush: BirdNET's Palani laughingthrush (*Montecincla fairbanki*) is read as the Nilgiri laughingthrush, because it is the only *Montecincla* in the Nilgiris ([`ml/labels.py`](ml/labels.py), `BIRDNET_PROXIES`).
@@ -229,7 +229,7 @@ Static site with no build step:
 ```
 python -m http.server 5173
 ```
-Then open http://localhost:5173. In demo mode any email and password open the dashboard. To connect a database, follow [SETUP.md](SETUP.md).
+Then open http://localhost:5173 and choose **Explore as a guest**. To use your own database, follow [SETUP.md](SETUP.md).
 
 ### AI pipeline
 Python 3.11 ([details](ml/README.md)):
@@ -259,8 +259,8 @@ js/tests/          6 automated tests
 js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
-supabase/          schema with row-level security, seed data, one-shot setup
-scripts/           build-seed.mjs: generates seed SQL from js/data.js
+supabase/          schema with row-level security, and a one-shot setup file (schema + sample season)
+scripts/           build-seed.mjs (setup SQL from js/data.js), go_live.py (analysis service + deploy)
 ml/predict.py      runs BirdNET and SpeciesNet over a folder
 ml/engine.py       analyses one uploaded file
 ml/evidence.py     spectrogram, call band, noise check, fingerprints

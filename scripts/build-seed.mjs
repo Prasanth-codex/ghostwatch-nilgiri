@@ -1,4 +1,4 @@
-// Builds supabase/seed.sql and supabase/setup.sql (schema + seed) from js/data.js,
+// Builds supabase/setup.sql (schema + seed) from js/data.js,
 // so the prototype data and the database stay one source of truth.
 //   node scripts/build-seed.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -70,17 +70,14 @@ out.push('insert into public.notes (observation_id, author_name, author_meta, cr
 out.push(notes.map((n) => `  (${n.map(q).join(', ')})`).join(',\n') + ';');
 
 const stats = {
-  weeks: D.WEEKS, week_start: D.WEEK_START, richness: D.RICHNESS, unknowns: D.UNKNOWNS,
-  activity: D.ACTIVITY, corr: D.CORR, flags: D.FLAGS, known_clusters: D.KNOWN_CLUSTERS, noise_clouds: D.NOISE_CLOUDS,
-  headline: { species_confirmed: 63, possible_unknowns: 5, noise_filtered: 4812, noise_share: 38.6, ambiguous: 127, observations_today: 412, recordings_season: 12408 },
+  known_clusters: D.KNOWN_CLUSTERS, noise_clouds: D.NOISE_CLOUDS,
 };
 out.push('insert into public.season_stats (key, value) values');
 out.push(Object.entries(stats).map(([k, v]) => `  (${q(k)}, ${qj(v)})`).join(',\n') + ';');
 out.push('commit;');
 
 const seed = out.join('\n') + '\n';
-writeFileSync(join(root, 'supabase/seed.sql'), seed);
 writeFileSync(join(root, 'supabase/setup.sql'),
   '-- Canopy: full setup. Paste this whole file into Supabase → SQL Editor → Run.\n\n' +
   readFileSync(join(root, 'supabase/schema.sql'), 'utf8') + '\n\n' + seed);
-console.log(`seed.sql: ${seed.length} bytes, ${D.OBS.length} observations`);
+console.log(`setup.sql seed: ${seed.length} bytes, ${D.OBS.length} observations`);

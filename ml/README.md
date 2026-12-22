@@ -1,4 +1,4 @@
-# Canopy ML pipeline
+# GhostWatch AI: ML pipeline
 
 Pretrained models, no training needed to get a first score:
 - **Audio** → BirdNET (birdnetlib), species limited to what is expected around Ooty.
@@ -37,9 +37,6 @@ It starts the service, opens the tunnel, writes the new tunnel address into `js/
 off, the live site's upload dialog says analysis is offline, and nothing else is affected.
 The tunnel address changes on every start, so the script always redeploys.
 
-Hugging Face is packaged too (`deploy/hf-space`, `scripts/stage_hf_space.py`,
-`scripts/hf_deploy.py`), but Docker Spaces now need a paid PRO plan.
-
 To use a classifier trained on labelled data, run `ml/train.py` (see `--help`), then restart
 `go_live.py`. The classifier steps aside for anything unlike its training data.
 
@@ -52,8 +49,8 @@ To use a classifier trained on labelled data, run `ml/train.py` (see `--help`), 
 ```
 ml\.venv\Scripts\python -m unittest discover -s ml/tests -v
 ```
-24 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
-friendly errors, and real model runs on `ml/samples`. Sample result: images 9/9 correct (100% precision).
+55 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
+friendly errors, the upload service, clustering, and real model runs on `ml/samples` (sample files are not in the repository). Sample result: images 9/9 correct (100% precision).
 
 ## Known gaps
 - **BirdNET has no class for the Nilgiri laughingthrush, Nilgiri pipit or Nilgiri wood pigeon.**

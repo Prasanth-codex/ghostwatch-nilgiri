@@ -493,8 +493,7 @@ insert into public.queue_items (id, rank, kind, likely_group, novelty, times_hea
   ('U-15', 4, 'cluster', 'Rhacophoridae ?', 0.61, 19, 1, 0.69, 'Under review', 'S. Menon', 'Only after rain >12 mm; single stream at Bangitappal', array['bangitappal']::text[]),
   ('OBS-1219-0391', 5, 'obs', 'Anthus sp. — conflict', 0.42, 3, 1, 0.77, 'New', 'N. Thomas', 'Audio and image disagree: A. nilghiriensis vs A. rufulus', array['mukurthi']::text[]),
   ('U-03', 6, 'cluster', 'Gryllidae ?', 0.47, 506, 4, 0.55, 'Under review', null, 'Broadband trill, likely insect; 61% overlap with chorus band', array['upperbhavani','avalanche','mukurthi','bangitappal']::text[]),
-  ('U-09', 7, 'cluster', 'Ficedula nigrorufa', 0.21, 44, 2, 0.9, 'Confirmed', 'S. Menon', 'Juvenile call of black-and-orange flycatcher; added to library 12 Dec', array['avalanche','mukurthi']::text[]),
-  ('U-18', 8, 'cluster', 'Unresolved', 0.39, 12, 2, 0.12, 'Dismissed', 'A. Kurian', 'Matches recorder AV-03 power-supply hum, 50 Hz harmonics', array['avalanche','upperbhavani']::text[]);
+  ('U-18', 7, 'cluster', 'Unresolved', 0.39, 12, 2, 0.12, 'Dismissed', 'A. Kurian', 'Matches recorder AV-03 power-supply hum, 50 Hz harmonics', array['avalanche','upperbhavani']::text[]);
 insert into public.notes (observation_id, author_name, author_meta, created_at, body) values
   ('OBS-1219-0415', 'A. Kurian', 'Forest department', '2026-12-19T08:05:00+05:30', 'Range staff walked the Avalanche shola edge at 07:30. Heard laughingthrush groups; nothing that stood out by ear. Drizzle until 06:15.'),
   ('OBS-1219-0415', 'S. Menon', 'Taxonomist', '2026-12-19T09:40:00+05:30', 'Pitch shift is consistent across 37 detections, which argues against a recorder artefact. Want a directional recording before we name anything.'),
@@ -502,14 +501,6 @@ insert into public.notes (observation_id, author_name, author_meta, created_at, 
   ('OBS-1219-0391', 'S. Menon', 'Taxonomist', '2026-12-19T09:52:00+05:30', 'Sources disagree and the frame is too blurred to settle it. Leaning on the call and habitat for now; I would not confirm without a second recording.'),
   ('OBS-1219-0377', 'S. Menon', 'Taxonomist', '2026-12-19T09:31:00+05:30', 'Third site for U-07 this month. Pulse rate is outside anything in our Raorchestes library.');
 insert into public.season_stats (key, value) values
-  ('weeks', '["W40","W41","W42","W43","W44","W45","W46","W47","W48","W49","W50","W51"]'::jsonb),
-  ('week_start', '["29 Sep","6 Oct","13 Oct","20 Oct","27 Oct","3 Nov","10 Nov","17 Nov","24 Nov","1 Dec","8 Dec","15 Dec"]'::jsonb),
-  ('richness', '[41,44,46,45,49,52,51,55,58,57,61,63]'::jsonb),
-  ('unknowns', '[1,1,1,2,2,2,3,3,4,4,5,5]'::jsonb),
-  ('activity', '{"nlt":[0,0,0,0,0,2,14,22,17,9,6,4,3,3,4,6,10,15,8,1,0,0,0,0],"mwt":[0,0,0,0,1,9,20,13,6,3,2,1,1,1,2,4,9,14,6,0,0,0,0,0],"u07":[9,6,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,11,18,21,17,13],"tahr":[0,0,0,0,0,1,5,9,8,6,4,3,2,2,3,5,8,7,2,0,0,0,0,0],"gaur":[4,5,6,5,3,2,1,0,0,0,0,0,0,0,0,0,1,2,4,6,7,6,5,4]}'::jsonb),
-  ('corr', '[{"k":"Temperature","r":0.42,"unit":"°C"},{"k":"Rainfall","r":-0.31,"unit":"mm"},{"k":"Elevation","r":0.58,"unit":"m"}]'::jsonb),
-  ('flags', '[{"obs":"OBS-1218-0302","sp":"tahr","where":"Doddabetta · 2,637 m","why":"4.2 km NE of nearest 2025 record; no grassland corridor mapped","lean":"error","p":[0.46,0.54]},{"obs":"OBS-1219-0377","sp":"u07","where":"Upper Bhavani · 2,105 m","why":"Raorchestes not previously logged below 2,150 m in this catchment","lean":"expansion","p":[0.28,0.72]},{"obs":"OBS-1219-0352","sp":"sambar","where":"Doddabetta · 2,637 m","why":"Highest sambar record this season; +180 m over previous","lean":"expansion","p":[0.2,0.8]}]'::jsonb),
   ('known_clusters', '[["nlt",[47,30],46],["mwt",[31,47],40],["nfc",[64,21],34],["nlp",[70,55],30],["rtin",[21,71],42],["wbs",[42,61],32],["nwp",[83,36],26],["gjf",[56,74],30]]'::jsonb),
-  ('noise_clouds', '[["Rain",[10,15]],["Wind",[26,8]],["Insect chorus",[95,60]],["Vehicle",[93,93]]]'::jsonb),
-  ('headline', '{"species_confirmed":63,"possible_unknowns":5,"noise_filtered":4812,"noise_share":38.6,"ambiguous":127,"observations_today":412,"recordings_season":12408}'::jsonb);
+  ('noise_clouds', '[["Rain",[10,15]],["Wind",[26,8]],["Insect chorus",[95,60]],["Vehicle",[93,93]]]'::jsonb);
 commit;

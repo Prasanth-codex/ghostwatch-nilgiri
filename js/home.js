@@ -20,9 +20,9 @@ Canopy.ready.then(function () {
   });
 
   /* today at a glance */
-  const h = D.HEADLINE || { species_confirmed: 63, possible_unknowns: 5, noise_filtered: 4812, noise_share: 38.6, ambiguous: 127 };
+  const h = C.headline();
   const stats = [
-    [h.species_confirmed, D.POINTS ? 'Species recognised' : 'Species confirmed', 'var(--known)'],
+    [h.species_confirmed, 'Species recognised', 'var(--known)'],
     [h.possible_unknowns, 'Possible unknowns', 'var(--unknown)'],
     [h.ambiguous, 'Need a look', 'var(--ambig)'],
     [Number(h.noise_filtered).toLocaleString('en-IN'), D.POINTS ? 'Noise or empty' : 'Noise filtered', 'var(--noise)'],
@@ -41,13 +41,13 @@ Canopy.ready.then(function () {
   ].map(([n, l, h]) => `<a class="stat" href="ghost.html${h}"><span class="n">${n}</span><span class="l">${l}</span></a>`).join('');
 
   /* insights */
-  const open = D.QUEUE.filter((q) => !['Confirmed', 'Dismissed'].includes(q.status));
+  const open = C.openQueue();
   const top = open[0];
   const busiest = Object.values(D.CLUSTERS || {}).filter((c) => c.status !== 'Dismissed').sort((a, b) => b.detections - a.detections)[0];
   const insights = D.INSIGHTS || [
     `${open.length} items are waiting for review`,
     busiest ? `${busiest.id} was heard ${busiest.detections} times at ${busiest.sites.length} sites` : null,
-    `${h.noise_share}% of audio was rain, wind or traffic`,
+    `${h.noise_share}% of observations were noise or empty frames`,
   ].filter(Boolean);
   $('#insights').innerHTML = insights.map((t) => `<li>${C.esc(t)}</li>`).join('');
 

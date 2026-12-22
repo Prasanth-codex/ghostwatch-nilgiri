@@ -244,7 +244,7 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
         regions.append({'region': r, 'weighted_loss_per_site': (J[m][:, :, 1, 0] * weight).sum() / len(m), 'low': np.quantile(tot, .05), 'high': np.quantile(tot, .95),
                         'expected_losses': J[m][:, :, 1, 0].sum(), 'sure_or_likely': int(pairs[(pairs.region == r)].verdict.isin(['genuine_loss', 'likely_loss']).sum()),
                         'ghosts': int(((pairs.region == r) & (pairs.verdict == 'ghost_loss')).sum()),
-                        'uncertainty_per_site': value[m].mean(), 'silent_share': 1 - G.usable[m][:, 0, 2:].sum() / (len(m) * 24)})
+                        'uncertainty_per_site': value[m].mean(), 'silent_share': 1 - G.usable[m].max(1)[:, 2:].sum() / (len(m) * 24)})
     first = max(x['weighted_loss_per_site'] for x in regions); second = max(x['uncertainty_per_site'] for x in regions)
     for x in regions:                                          # equal say for damage and for what is still unknown
         x['priority'] = (x['weighted_loss_per_site'] / first + x['uncertainty_per_site'] / second) / 2
@@ -299,7 +299,7 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
                                                                                     'repairs': int(D['log']['count'].sum())},
         'species': [{'id': k, 'guild': r.guild, 'weight': r.conservation_weight, 'audio': r.audio_suitability, 'camera': r.camera_suitability} for k, r in G.species_table.iterrows()],
         'sites': [{'id': G.sites[i], 'region': region[i], 'elevation': int(table.elevation_m.iloc[i]), 'cost': int(cost[i]), 'value': value[i], 'pick': i in pick, 'check': [G.species[k] for k in np.argsort(-bits[i] * weight)[:3]],
-                   'p': p[i], 'low': lo[i], 'high': hi[i], 'hits': G.hits[i].astype(int), 'usable': G.usable[i, 0].astype(int), 'canopy': G.hab[i, :, 0], 'disturbance': G.hab[i, :, 2]} for i in blind],
+                   'p': p[i], 'low': lo[i], 'high': hi[i], 'hits': G.hits[i].astype(int), 'usable': G.usable[i].max(0).astype(int), 'canopy': G.hab[i, :, 0], 'disturbance': G.hab[i, :, 2]} for i in blind],
         'pairs': pairs.drop(columns=['region', 'conservation_weight']).to_dict('records'),
         'trends': trends, 'richness': rich, 'regions': regions, 'plan': plan.to_dict('records'), 'effort': effort, 'firmware': firmware, 'equipment': equipment.to_dict('records'),
         'repairs': D['log'].to_dict('records'), 'validation': check})

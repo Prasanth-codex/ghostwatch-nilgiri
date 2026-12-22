@@ -88,8 +88,8 @@ Canopy.ready.then(function () {
     const count = (s) => base.filter((o) => statusOf(o) === s).length;
     const figs = filtered
       ? [['known', count('known'), 'Known', 'in this filter', 'var(--known)'], ['unknown', count('unknown'), 'Possible unknowns', 'in this filter', 'var(--unknown)'], ['ambiguous', count('ambiguous'), 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', count('noise'), 'Noise', 'filtered out', 'var(--noise)']]
-      : (() => { const h = D.HEADLINE || { species_confirmed: 63, possible_unknowns: 5, noise_filtered: 4812, noise_share: 38.6, ambiguous: 127, observations_today: 412 };
-        return [['known', h.species_confirmed, D.POINTS ? 'Species recognised' : 'Species confirmed', D.POINTS ? 'in your uploads' : 'this season', 'var(--known)'], ['unknown', h.possible_unknowns, 'Possible unknowns', D.POINTS ? 'groups and single files' : 'clusters to investigate', 'var(--unknown)'], ['ambiguous', h.ambiguous, 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', h.noise_filtered.toLocaleString('en-IN'), 'Noise filtered', D.POINTS ? 'no animal or no call' : `${h.noise_share}% of audio`, 'var(--noise)']]; })();
+      : (() => { const h = C.headline();
+        return [['known', h.species_confirmed, 'Species recognised', D.POINTS ? 'in your uploads' : 'in the sample season', 'var(--known)'], ['unknown', h.possible_unknowns, 'Possible unknowns', D.POINTS ? 'groups and single files' : 'clusters to investigate', 'var(--unknown)'], ['ambiguous', h.ambiguous, 'Ambiguous', 'need a look', 'var(--ambig)'], ['noise', h.noise_filtered.toLocaleString('en-IN'), 'Noise filtered', D.POINTS ? 'no animal or no call' : `${h.noise_share}% of observations`, 'var(--noise)']]; })();
     $('#figures').innerHTML = figs.map(([s, n, l, d, c]) => `<button class="figure" type="button" ${s ? `data-status="${s}" aria-pressed="${st.status === s}"` : 'data-status=""'} style="--c:${c}" title="${s ? 'Filter by ' + l.toLowerCase() : 'Show all'}"><span class="n">${n}</span><span class="l">${l}</span><span class="d">${d}</span></button>`).join('');
     $('#figures').querySelectorAll('.figure').forEach((b) => (b.onclick = () => set({ status: b.dataset.status && st.status !== b.dataset.status ? b.dataset.status : null })));
 
@@ -266,6 +266,18 @@ Canopy.ready.then(function () {
       else { select(b.dataset.q); document.getElementById('p-results').scrollIntoView({ behavior: 'smooth' }); }
     }));
   }
+  /* the ranked list as a printable page; the browser's print window saves it as a PDF */
+  function printReport() {
+    const rows = D.QUEUE.map((q) => ({ ...q, status: queueOverride[q.id] || q.status })).filter((q) => (st.site === 'all' || q.siteIds.includes(st.site)) && !['Confirmed', 'Dismissed'].includes(q.status));
+    const el = document.querySelector('.report') || document.body.appendChild(Object.assign(document.createElement('section'), { className: 'report' }));
+    el.innerHTML = `<h1>Investigation priorities</h1>
+      <p>GhostWatch AI · ${st.site === 'all' ? 'All sites' : D.SITES[st.site].name} · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <p><b>${D.POINTS ? 'Source: files uploaded and analysed in this browser.' : 'Source: sample season. This is invented example data, not a field record.'}</b></p>
+      <table><thead><tr><th>#</th><th>Item</th><th>Likely group</th><th>Times found</th><th>Sites</th><th>Status</th><th>Reviewer</th><th>Why it matters</th></tr></thead><tbody>${rows.map((q, i) =>
+        `<tr><td>${i + 1}</td><td>${C.esc(q.name || q.id)}</td><td>${C.esc(q.group)}</td><td>${q.heard}</td><td>${q.siteIds.map((s) => C.esc(D.SITES[s] ? D.SITES[s].name : s)).join(', ')}</td><td>${C.esc(q.status)}</td><td>${q.who ? C.esc(q.who[1]) : 'Not assigned'}</td><td>${C.esc(q.reason)}</td></tr>`).join('') || '<tr><td colspan="8">Nothing is waiting for review.</td></tr>'}</tbody></table>
+      <p>Species names suggested by a model are not confirmed until a person has reviewed them.</p>`;
+    window.print();
+  }
   const menu = $('#export');
   menu.querySelector(':scope > button').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); menu.querySelector(':scope > button').setAttribute('aria-expanded', menu.classList.contains('open')); };
   document.addEventListener('click', () => menu.classList.remove('open'));
@@ -275,9 +287,9 @@ Canopy.ready.then(function () {
       const head = ['rank', 'id', 'likely_group', 'novelty', 'times_heard', 'sites', 'ecological_fit', 'status', 'reviewer', 'reason'];
       const rows = D.QUEUE.filter((q) => st.site === 'all' || q.siteIds.includes(st.site)).map((q, i) => [i + 1, q.id, q.group, q.novelty ?? '', q.heard, q.sites, q.fit, queueOverride[q.id] || q.status, q.who ? q.who[1] : '', q.reason]);
       const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `canopy-investigation-priorities-${D.POINTS ? new Date().toISOString().slice(0, 10) : '2026-12-19'}.csv`; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `ghostwatch-investigation-priorities-${D.POINTS ? new Date().toISOString().slice(0, 10) : '2026-12-19'}.csv`; a.click();
       C.toast(`Exported ${rows.length} rows as CSV`);
-    } else C.toast('PDF report queued · 8 priorities, 4 pages. It will appear under Reports.');
+    } else printReport();
   }));
 
   /* ---------- keyboard: J/K, Space, N, U, Enter, Esc, ? ---------- */

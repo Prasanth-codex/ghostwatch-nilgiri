@@ -128,9 +128,9 @@
     D.QUEUE = queue.map((x) => {
       const p = x.reviewer_id && who[x.reviewer_id], name = p ? p.full_name : x.reviewer_name;
       return { id: x.id, kind: x.kind, group: x.likely_group, novelty: x.novelty, heard: x.times_heard, sites: x.site_count, fit: x.eco_fit, status: x.status, who: name ? [initials(name), name] : null, reason: x.reason, siteIds: x.site_ids || [] };
-    });
+    }).filter((x) => (x.kind === 'cluster' ? D.CLUSTERS[x.id] : D.OBS.some((o) => o.id === x.id)));   // hidden records stay out of the list
     const S = Object.fromEntries(stats.map((s) => [s.key, s.value]));
-    Object.assign(D, { WEEKS: S.weeks || [], WEEK_START: S.week_start || [], RICHNESS: S.richness || [], UNKNOWNS: S.unknowns || [], ACTIVITY: S.activity || {}, CORR: S.corr || [], FLAGS: (S.flags || []).filter((f) => D.OBS.some((o) => o.id === f.obs)), KNOWN_CLUSTERS: S.known_clusters || [], NOISE_CLOUDS: S.noise_clouds || [], HEADLINE: S.headline || null });
+    Object.assign(D, { KNOWN_CLUSTERS: S.known_clusters || [], NOISE_CLOUDS: S.noise_clouds || [] });
     // replace in place so modules that captured window.CANOPY keep working
     const T = window.CANOPY || (window.CANOPY = {});
     Object.keys(T).forEach((k) => delete T[k]);
@@ -143,7 +143,6 @@
   B.setStatus = (obsId, status) => write(() => B.client.from('observations').update({ status }).eq('id', obsId).select('id').single());
   B.setQueueStatus = (id, status) => write(() => B.client.from('queue_items').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id').single());
   B.proposeName = (clusterId, name) => write(() => B.client.from('cluster_names').insert({ cluster_id: clusterId, name, proposed_by: B.session.user.id }));
-  B.voteFlag = (obsId, verdict) => write(() => B.client.from('range_flag_votes').upsert({ observation_id: obsId, voter_id: B.session.user.id, verdict }));
   B.addNote = (obsId, body) => write(() => B.client.from('notes').insert({ observation_id: obsId, body, author_id: B.session.user.id }));
   B.notes = async (obsId) => {
     if (!enabled) return null;
