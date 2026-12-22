@@ -166,6 +166,25 @@ def validate(G, p, J):
     }
 
 
+def habitat_links(G):
+    """How true presence goes with habitat, on the sites with known answers only. The model's own estimates are not used:
+    habitat is one of its inputs, so they would agree with habitat partly by construction."""
+    from scipy.stats import spearmanr
+    y, out = G.truth[G.cal], {'sites': len(G.cal), 'measures': []}
+    change = y[:, :, 3].sum(1) - y[:, :, 0].sum(1)
+    for name, col in (('canopy', 0), ('disturbance', 2)):
+        h = G.hab[G.cal, :, col]
+        level = h.mean(1)                                   # one value per site: its waves are not separate evidence
+        low, high = level <= np.quantile(level, 1 / 3), level >= np.quantile(level, 2 / 3)
+        d = h[:, 3] - h[:, 0]
+        rho, pv = spearmanr(d, change)
+        r2, p2 = spearmanr(level, y.sum(1).mean(1))
+        out['measures'].append({'name': name, 'change_rho': rho, 'change_p': pv, 'level_rho': r2, 'level_p': p2,
+                                'low_mean': h[low].mean(), 'high_mean': h[high].mean(), 'low_species': y[low].sum(1).mean(), 'high_species': y[high].sum(1).mean(),
+                                'species': [{'id': k, 'low': y[low][:, j].mean(), 'high': y[high][:, j].mean()} for j, k in enumerate(G.species)]})
+    return out
+
+
 def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', boots=BOOTS):
     D = load(data)
     G = Grid(D)
@@ -299,10 +318,10 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
                                                                                     'repairs': int(D['log']['count'].sum())},
         'species': [{'id': k, 'guild': r.guild, 'weight': r.conservation_weight, 'audio': r.audio_suitability, 'camera': r.camera_suitability} for k, r in G.species_table.iterrows()],
         'sites': [{'id': G.sites[i], 'region': region[i], 'elevation': int(table.elevation_m.iloc[i]), 'cost': int(cost[i]), 'value': value[i], 'pick': i in pick, 'check': [G.species[k] for k in np.argsort(-bits[i] * weight)[:3]],
-                   'p': p[i], 'low': lo[i], 'high': hi[i], 'hits': G.hits[i].astype(int), 'usable': G.usable[i].max(0).astype(int), 'canopy': G.hab[i, :, 0], 'disturbance': G.hab[i, :, 2]} for i in blind],
+                   'p': p[i], 'low': lo[i], 'high': hi[i], 'hits': G.hits[i].astype(int), 'usable': G.usable[i].max(0).astype(int), 'canopy': G.hab[i, :, 0]} for i in blind],
         'pairs': pairs.drop(columns=['region', 'conservation_weight']).to_dict('records'),
         'trends': trends, 'richness': rich, 'regions': regions, 'plan': plan.to_dict('records'), 'effort': effort, 'firmware': firmware, 'equipment': equipment.to_dict('records'),
-        'repairs': D['log'].to_dict('records'), 'validation': check})
+        'repairs': D['log'].to_dict('records'), 'validation': check, 'habitat': habitat_links(G)})
     if js:
         Path(js).write_text('/* Written by ghost/analyse.py. Do not edit by hand. */\nwindow.GHOST = ' + json.dumps(payload, separators=(',', ':')) + ';\n', encoding='utf-8')
     return {'pairs': pairs, 'plan': plan, 'trends': pd.DataFrame(trends), 'regions': pd.DataFrame(regions), 'validation': check, 'richness': pd.DataFrame(rich),

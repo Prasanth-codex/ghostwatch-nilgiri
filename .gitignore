@@ -8,3 +8,9 @@ ml/models/cache_*.npz
 
 # the organisers' files: used for checking only, never published
 ghost/data/
+# downloaded models and the iNaturalist test files (re-create with ml/fetch_testset.py)
+ml/models/ssl/
+ml/testset/
+
+# trained on fingerprints of those test files (re-create with ml/calibrate.py)
+ml/models/nilgiri.joblib

@@ -95,3 +95,70 @@ def load_alias_file(path):
             if len(row) >= 2 and row[0].strip() and not row[0].startswith('#'):
                 out[_norm(row[0])] = canonical(row[1])
     return out
+
+
+# ---------------------------------------------------------------- what kind of animal is it?
+_GROUPS = None
+_FROG = re.compile(r'\b(tree)?frogs?\b|\btoads?\b|spadefoot|peeper|bullfrog', re.I)
+_INSECT = re.compile(r'cricket|katydid|conehead|\btrig\b|grasshopper|cicada|bush-cricket|\banglewing\b', re.I)
+
+
+def animal_group(scientific, common=''):
+    """'aves', 'mammalia', 'amphibia'... used to tell "one animal, two names" from "two different animals".
+    From SpeciesNet's own taxonomy; BirdNET's few frogs and insects are recognised by name, the rest are birds."""
+    global _GROUPS
+    if _GROUPS is None:
+        from pathlib import Path
+        _GROUPS = {}
+        root = Path.home() / '.cache' / 'kagglehub' / 'models' / 'google' / 'speciesnet'
+        for f in sorted(root.rglob('taxonomy_release*.txt'))[-1:]:
+            for line in open(f, encoding='utf-8'):
+                c = line.strip().split(';')
+                if len(c) >= 6 and c[1]:
+                    _GROUPS.update({n: c[1] for n in c[2:5] if n})      # order, family, genus -> class
+    if not scientific:
+        return None
+    first = scientific.split()[0].lower()
+    if first in _GROUPS:
+        return _GROUPS[first]
+    if first in set(_GROUPS.values()):
+        return first
+    if _FROG.search(common or ''):
+        return 'amphibia'
+    if _INSECT.search(common or '') or (common or '').lower() == scientific.lower():
+        return 'insecta'
+    return 'aves' if ' ' in scientific else None
+
+
+# Wild and domestic mammals of the Nilgiri Biosphere Reserve. A photo named as any other mammal is not accepted
+# without review (birds are checked against BirdNET's location model instead).
+NILGIRI_MAMMALS = {
+    'nilgiritragus hylocrius', 'bos gaurus', 'rusa unicolor', 'axis axis', 'muntiacus muntjak', 'muntiacus vaginalis',
+    'moschiola indica', 'tetracerus quadricornis', 'antilope cervicapra', 'elephas maximus', 'sus scrofa',
+    'panthera tigris', 'panthera pardus', 'prionailurus bengalensis', 'prionailurus rubiginosus', 'felis chaus',
+    'cuon alpinus', 'canis aureus', 'vulpes bengalensis', 'hyaena hyaena', 'melursus ursinus',
+    'viverricula indica', 'paradoxurus hermaphroditus', 'paradoxurus jerdoni', 'martes gwatkinsii', 'lutrogale perspicillata',
+    'aonyx cinereus', 'mellivora capensis', 'urva smithii', 'urva edwardsii', 'urva fusca', 'urva vitticolla',
+    'herpestes smithii', 'herpestes edwardsii', 'herpestes fuscus', 'herpestes vitticollis',
+    'macaca radiata', 'macaca silenus', 'semnopithecus johnii', 'trachypithecus johnii', 'semnopithecus priam',
+    'semnopithecus dussumieri', 'loris lydekkerianus', 'ratufa indica', 'petaurista philippensis', 'funambulus palmarum',
+    'funambulus tristriatus', 'funambulus sublineatus', 'hystrix indica', 'lepus nigricollis', 'manis crassicaudata',
+    'bos taurus', 'bos indicus', 'bubalus bubalis', 'capra hircus', 'capra aegagrus hircus', 'ovis aries', 'canis familiaris',
+    'canis lupus familiaris', 'felis catus', 'equus caballus', 'equus asinus',
+}
+_LINEAGE = {'nilgiritragus hylocrius': {'nilgiritragus', 'bovidae', 'artiodactyla', 'mammalia'},
+            'semnopithecus johnii': {'semnopithecus', 'cercopithecidae', 'primates', 'mammalia'},
+            'urva smithii': {'urva', 'herpestes', 'herpestidae', 'carnivora', 'mammalia'}}
+
+
+def lineage(names):
+    """scientific name -> its genus, family, order and class, from SpeciesNet's taxonomy."""
+    from pathlib import Path
+    out, want = {}, {n.lower() for n in names}
+    root = Path.home() / '.cache' / 'kagglehub' / 'models' / 'google' / 'speciesnet'
+    for f in sorted(root.rglob('taxonomy_release*.txt'))[-1:]:
+        for line in open(f, encoding='utf-8'):
+            c = line.strip().split(';')
+            if len(c) >= 6 and f'{c[4]} {c[5]}' in want:
+                out[f'{c[4]} {c[5]}'] = {n for n in c[1:5] if n}
+    return {**out, **{k: v for k, v in _LINEAGE.items() if k in want}}

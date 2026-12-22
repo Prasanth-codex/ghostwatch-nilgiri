@@ -15,6 +15,7 @@ RATE = 48000          # BirdNET works on 48 kHz mono samples
 FMAX = 10000          # the dashboard draws 0-10 kHz
 FMIN = 300            # below this is mostly wind and handling noise
 WINDOW_S, SEGMENT_S = 3, 30
+CLEAR_AT = 0.4        # a second species in the same window counts as an overlapping call from this score
 CALL_DB = 15          # static and simulated wind gusts peak at 14 dB above their own background; calls go well past it
 
 
@@ -81,7 +82,7 @@ def loudest_window(y, bg):
     return max(starts, key=lambda s: contrast_db(y[s:s + n], bg)) / RATE
 
 
-def audio_evidence(y, detections, top_key, analyzer):
+def audio_evidence(y, detections, top_key, analyzer, raw=False, space=None):
     """y: the clip's 48 kHz samples. detections: engine items. Focuses on the best detection of
     the top species, or on the most distinct moment when nothing was recognised."""
     y = np.asarray(y, dtype=np.float32)
@@ -99,18 +100,26 @@ def audio_evidence(y, detections, top_key, analyzer):
     cut = lambda a, b: y[int(a * RATE):int(b * RATE)]  # noqa: E731
     window = cut(focus, focus + WINDOW_S)
 
-    # the best species per 3 s window, with neighbouring windows of the same species joined
-    best = {}
+    # The best species in each 3 s window, plus any other species heard clearly in the same window (overlapping
+    # calls). Neighbouring windows of the same species are joined.
+    seen, best = {}, {}
     for d in detections:
-        if d['end_s'] > start and d['start_s'] < end and d['confidence'] > best.get(d['start_s'], {'confidence': 0})['confidence']:
-            best[d['start_s']] = d
-    events = []
-    for d in sorted(best.values(), key=lambda d: d['start_s']):
-        if events and events[-1]['key'] == d['key'] and d['start_s'] <= events[-1]['end_s'] + .01:
-            events[-1]['end_s'] = d['end_s']
-            events[-1]['confidence'] = max(events[-1]['confidence'], d['confidence'])
+        if d['end_s'] > start and d['start_s'] < end:
+            w = (d['start_s'], d['key'])
+            if d['confidence'] > seen.get(w, {'confidence': 0})['confidence']:
+                seen[w] = d
+            if d['confidence'] > best.get(d['start_s'], {'confidence': 0})['confidence']:
+                best[d['start_s']] = d
+    drawn = [d for (s, k), d in seen.items() if best[s]['key'] == k or d['confidence'] >= CLEAR_AT]
+    events, last = [], {}
+    for d in sorted(drawn, key=lambda d: (d['start_s'], -d['confidence'])):
+        prev = last.get(d['key'])
+        if prev and d['start_s'] <= prev['end_s'] + .01:
+            prev['end_s'] = d['end_s']
+            prev['confidence'] = max(prev['confidence'], d['confidence'])
         else:
-            events.append({k: d[k] for k in ('key', 'common', 'confidence', 'start_s', 'end_s')})
+            last[d['key']] = {k: d[k] for k in ('key', 'common', 'confidence', 'start_s', 'end_s')}
+            events.append(last[d['key']])
     for e in events:
         band = call_band(cut(e['start_s'], e['end_s']), bg) or [0.3, 10]
         e.update(t0=round(max(0, e.pop('start_s') - start), 2), t1=round(min(end, e.pop('end_s')) - start, 2),
@@ -118,6 +127,7 @@ def audio_evidence(y, detections, top_key, analyzer):
 
     segment = cut(start, end)
     step = max(1, len(segment) // 300)
+    fp = window_embedding(analyzer, window)
     peaks = np.abs(segment[:len(segment) // step * step].reshape(-1, step)).max(axis=1) if len(segment) else np.zeros(1)
     return {
         'spectrogram': spectrogram_jpeg(segment), 'segment_start_s': round(start, 2),
@@ -126,8 +136,75 @@ def audio_evidence(y, detections, top_key, analyzer):
         'events': events, 'focus_s': round(float(focus), 2), 'band_khz': call_band(window, bg),
         'contrast_db': round(contrast_db(window, bg), 1),
         'clear_call': bool(np.abs(y).max() > 1e-4 and (contrast_db(clip(loud), bg) >= CALL_DB or is_tonal(bg))),
-        'embedding': pack(window_embedding(analyzer, window)),
+        'embedding': pack(space(fp) if space else fp), 'fingerprint': 'BirdNET, locally corrected' if space else 'BirdNET',
+        'quality': audio_quality(y, contrast_db(clip(loud), bg)), **({'supervised': pack(fp)} if raw else {}),
     }
+
+
+def audio_quality(y, contrast):
+    """Things that make a clip less trustworthy, in plain words."""
+    flags = []
+    top = float(np.abs(y).max()) if len(y) else 0.0
+    if top < .01:
+        flags.append('very quiet recording')
+    elif float(np.mean(np.abs(y) >= .99 * top)) > .002 and top > .9:
+        flags.append('recording is distorted (too loud)')
+    if contrast < CALL_DB:
+        flags.append('calls hardly stand out from the background')
+    if len(y) < WINDOW_S * RATE:
+        flags.append('shorter than 3 seconds')
+    return flags
+
+
+def look(path, box):
+    """The animal's cut-out, its fingerprint and the name of the model that made it."""
+    import ssl_embed
+    from PIL import Image
+    from embed import crop, image_embedding
+    with Image.open(path) as im:
+        im = im.convert('RGB')
+        animal, size = crop(im, box), im.size
+    if ssl_embed.available():
+        return animal, size, ssl_embed.image_fingerprint(animal), ssl_embed.NAME
+    return animal, size, image_embedding(path, box), 'ResNet-50'
+
+
+def image_evidence(path, box, seen, raw=False):
+    animal, size, fp, name = seen
+    out = {'embedding': pack(fp), 'fingerprint': name, 'quality': image_quality(animal, size, box)}
+    if raw:
+        from embed import image_embedding
+        out.update(supervised=pack(image_embedding(path, box)), sharpness=sharpness(animal))
+    return out
+
+
+def sharpness(im):
+    """How much fine detail there is, at a fixed size so large and small photos compare fairly."""
+    g = np.asarray(im.convert('L').resize((256, 256)), dtype=np.float32)
+    lap = 4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]
+    return round(float(lap.std() / max(g.std(), 8)), 3)
+
+
+# 262 test photos: none of the originals fall below this; blurred by 1% of their width 99.6% do, by 0.5% 41% do.
+BLURRED = 0.12
+
+
+def image_quality(animal, size, box):
+    flags = []
+    if sharpness(animal) < BLURRED:
+        flags.append('blurred')
+    light = float(np.asarray(animal.convert('L')).mean())
+    if light < 25:
+        flags.append('very dark')
+    elif light > 235:
+        flags.append('over-exposed')
+    if box:
+        x, y, w, h = box
+        if min(w * size[0], h * size[1]) < 60:
+            flags.append('animal is very small in the frame')
+        if x < .005 or y < .005 or x + w > .995 or y + h > .995:
+            flags.append('animal is cut off by the edge of the frame')
+    return flags
 
 
 def window_embedding(analyzer, window):

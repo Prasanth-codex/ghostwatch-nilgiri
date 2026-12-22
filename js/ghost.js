@@ -90,6 +90,13 @@ Canopy.ready.then(function () {
     return `<div><h3>${title(r)}</h3>${line([{ name: 'Detectors', v: q.map((x) => x.raw), color: 'var(--g-raw)', raw: true }, { name: 'Corrected', v: q.map((x) => x.model), low: q.map((x) => x.low), high: q.map((x) => x.high), color: 'var(--g-model)', below: true }], { max: 10, fmt: (v) => v.toFixed(1), h: 170, w: 300 })}</div>`;
   }).join('');
 
+  /* habitat */
+  const H = G.habitat, [HC, HD] = H.measures, rho = (v) => v.toFixed(2).replace('-', '−');
+  const sure = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(p < 0.1 ? 3 : 2)}`);
+  $('#g-habnote').textContent = `Based on the true answers at the ${H.sites} known sites, not on this model’s estimates. The third of sites with most canopy averaged ${HC.high_species.toFixed(1)} of ${G.species.length} species, the third with least ${HC.low_species.toFixed(1)}. Change in species count against change in canopy: rank correlation ${rho(HC.change_rho)} (${sure(HC.change_p)}); against change in disturbance: ${rho(HD.change_rho)} (${sure(HD.change_p)}). A link is not proof of cause.`;
+  $('#g-hab').innerHTML = `<thead><tr><th>Species</th><th class="num">Present, least canopy</th><th class="num">Present, most canopy</th><th class="num">Difference</th><th class="num">Present, least disturbed</th><th class="num">Present, most disturbed</th><th class="num">Difference</th></tr></thead><tbody>${HC.species.map((c, i) => ({ c, d: HD.species[i] })).sort((a, b) => (b.c.high - b.c.low) - (a.c.high - a.c.low))
+    .map(({ c, d }) => `<tr><td><b>${c.id}</b> <span class="muted">${guild(c.id)}</span></td><td class="num">${pct(c.low)}</td><td class="num">${pct(c.high)}</td><td class="num"><b>${pts(c.high - c.low)}</b></td><td class="num">${pct(d.low)}</td><td class="num">${pct(d.high)}</td><td class="num"><b>${pts(d.high - d.low)}</b></td></tr>`).join('')}</tbody>`;
+
   /* site by site */
   const order = ['genuine_loss', 'likely_loss', 'ghost_loss', 'false_start', 'genuine_gain', 'phantom_gain', 'missed_before', 'unresolved'];
   $('#g-verdict').innerHTML = order.filter(count).map((k) => `<option value="${k}">${PAIR[k][0]} (${count(k)})</option>`).join('');

@@ -11,19 +11,18 @@ import numpy as np
 
 from evidence import unpack
 
-# Average similarity needed to join a group. Measured on the few public samples in ml/samples:
-# audio  same species 0.72-0.76, different species 0.52-0.73 (7 clips, so provisional)
-# image  same photo altered 0.90-0.98, different subjects 0.06-0.57
+# Average similarity needed to join a group. calibrate.py measures it for the fingerprints in use; these are the
+# fallback values for BirdNET / ResNet-50 fingerprints when the local model is not installed.
 MIN_SIMILARITY = {'audio': 0.74, 'image': 0.70}
 MIN_MEMBERS = 2
 
 
-def _groups(X, kind):
+def _groups(X, cut):
     if len(X) < 2:
         return np.zeros(len(X), dtype=int)
     from sklearn.cluster import AgglomerativeClustering
     return AgglomerativeClustering(n_clusters=None, metric='cosine', linkage='average',
-                                   distance_threshold=1 - MIN_SIMILARITY[kind]).fit_predict(X)
+                                   distance_threshold=1 - cut).fit_predict(X)
 
 
 def _map(X, left, right):
@@ -40,8 +39,9 @@ def _map(X, left, right):
     return [[round(float(mid + x * (right - left) * .42), 2), round(float(50 + y * 38), 2)] for x, y in P]
 
 
-def cluster(items):
+def cluster(items, cuts=None):
     """items: [{id, kind, embedding, unfamiliar, label}] -> {points, clusters, method}"""
+    cuts = {**MIN_SIMILARITY, **(cuts or {})}
     points, clusters = [], []
     kinds = [k for k in ('audio', 'image') if any(i['kind'] == k for i in items)]
     for n, kind in enumerate(kinds):
@@ -51,7 +51,7 @@ def cluster(items):
         member_of = {}
         odd = [j for j, i in enumerate(its) if i['unfamiliar']]
         known = [j for j, i in enumerate(its) if not i['unfamiliar'] and i.get('label')]
-        labels = _groups(X[odd], kind) if odd else []
+        labels = _groups(X[odd], cuts[kind]) if odd else []
         for g in dict.fromkeys(labels):
             idx = [odd[k] for k, v in enumerate(labels) if v == g]
             if len(idx) < MIN_MEMBERS:
@@ -69,5 +69,5 @@ def cluster(items):
         points += [{'id': i['id'], 'kind': kind, 'x': x, 'y': y, 'cluster': member_of.get(i['id'])}
                    for i, (x, y) in zip(its, _map(X, left, right))]
     return {'points': points, 'clusters': clusters,
-            'method': {'algorithm': 'average-linkage agglomerative, cosine', 'min_similarity': MIN_SIMILARITY,
+            'method': {'algorithm': 'average-linkage agglomerative, cosine', 'min_similarity': cuts,
                        'min_members': MIN_MEMBERS}}

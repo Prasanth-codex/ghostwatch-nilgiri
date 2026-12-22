@@ -198,6 +198,14 @@ class EngineWithModels(unittest.TestCase):
         self.assertEqual(r['status'], 'ambiguous')
         self.assertTrue(any('ocelot' in n for n in r['notes']))
 
+    def test_confidence_says_whether_it_was_measured(self):
+        r = self.e.analyze(SAMPLES / 'images' / 'ocelot.jpg', 11.29, 76.59)   # not local, however much it looks like a leopard
+        self.assertEqual((r['status'], r['unfamiliar'], r['top']['measured']), ('ambiguous', True, False))
+        if self.e.local:
+            self.assertLessEqual(r['top']['confidence'], .5)
+            r = self.e.analyze(SAMPLES / 'images' / 'african_elephants.jpg', 11.29, 76.59)
+            self.assertTrue(r['top']['measured'])
+
     def test_blank_person_vehicle(self):
         for f, status in [('blank.jpg', 'blank'), ('human.jpg', 'human'), ('vehicle.jpg', 'vehicle')]:
             self.assertEqual(self.e.analyze(SAMPLES / 'images' / f)['status'], status, f)

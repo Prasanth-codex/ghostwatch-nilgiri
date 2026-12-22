@@ -249,6 +249,24 @@ Canopy.ready.then(function () {
      07 · Investigation queue
      ========================================================================== */
   const queueOverride = {};
+  /* measured on labelled public files, see ml/calibrate.py */
+  function renderAccuracy() {
+    const A = window.ACCURACY, p = A.photos, s = A.sounds, pc = (v) => `${Math.round(v * 100)}%`, of = (o) => `${o.right} of ${o.n}`;
+    $('#acc-sub').textContent = `${p.files + p.unfamiliar.n} photos and ${s.files + s.unfamiliar.n} recordings from iNaturalist with community-agreed names, scored on people whose files the model never saw`;
+    const row = (t, a, b, c, d) => `<tr><td>${t}</td><td class="num">${a}</td><td class="num"><b>${b}</b></td><td class="num">${c}</td><td class="num"><b>${d}</b></td></tr>`;
+    const bins = (k, name) => `<div><h3>${name}</h3><table class="tbl"><thead><tr><th>When it says</th><th class="num">It was right</th><th class="num">Files</th></tr></thead><tbody>${[...k.reliability].reverse().map((b) => `<tr><td>${pc(b.said)}</td><td class="num"><b>${pc(b.true)}</b></td><td class="num">${b.n}</td></tr>`).join('')}</tbody></table></div>`;
+    $('#accuracy').innerHTML = `<div class="acc__main"><table class="tbl"><thead><tr><th>Check</th><th class="num">Photos, standard model</th><th class="num">Photos, here</th><th class="num">Sounds, standard model</th><th class="num">Sounds, here</th></tr></thead><tbody>
+      ${row('Best guess is the right species', pc(p.top1.before), pc(p.top1.after), pc(s.top1), pc(s.top1))}
+      ${row('Marked “known”, and right', of(p.known.before), of(p.known.after), of(s.known.before), of(s.known.after))}
+      ${row('Unfamiliar species wrongly marked “known”', `${p.unfamiliar.accepted_before} of ${p.unfamiliar.n}`, `${p.unfamiliar.accepted} of ${p.unfamiliar.n}`, `${s.unfamiliar.accepted_before} of ${s.unfamiliar.n}`, `${s.unfamiliar.accepted} of ${s.unfamiliar.n}`)}
+      ${row('Local species hidden from the model, wrongly marked “known”', '–', `${p.hidden.accepted} of ${p.hidden.n}`, '–', 'not tested')}
+      ${row('Grouped files that belong with their group', pc(p.groups.before.purity), pc(p.groups.after.purity), pc(s.groups.before.purity), pc(s.groups.after.purity))}
+      ${row('Files that found a group', pc(p.groups.before.grouped), pc(p.groups.after.grouped), pc(s.groups.before.grouped), pc(s.groups.after.grouped))}
+      </tbody></table><p class="acc__note">${p.species} photo species and ${s.species} sound species from South India. These are clear pictures and recordings chosen by people, so real camera traps and recorders will do worse. Photo confidence below 70% is cautious on purpose, to keep unknown animals from being named.</p></div>
+      ${bins(p, 'Photo confidence')}${bins(s, 'Sound confidence')}`;
+  }
+  if (window.ACCURACY && $('#accuracy')) renderAccuracy();
+
   function renderQueue() {
     const rows = D.QUEUE.filter((q) => (st.site === 'all' || q.siteIds.includes(st.site)) && !['Confirmed', 'Dismissed'].includes(queueOverride[q.id] || q.status)).slice(0, view.nav === 'queue' ? 50 : 5);
     const rs = (s) => ({ New: 'new', 'Under review': 'review', Confirmed: 'confirmed', Dismissed: 'dismissed' }[s]);

@@ -61,7 +61,8 @@
   };
   const when = (r) => new Date(r.result.recorded_at || r.added);
 
-  const groupable = (r) => statusOf(r) !== 'noise' && r.result.evidence && r.result.evidence.embedding;
+  // files analysed before the fingerprints changed can't be compared with new ones: they carry no model name
+  const groupable = (r) => statusOf(r) !== 'noise' && r.result.evidence && r.result.evidence.embedding && r.result.evidence.fingerprint;
   U.recluster = async () => {
     const items = rows.filter(groupable)
       .map((r) => ({ id: r.id, kind: r.kind, embedding: r.result.evidence.embedding, unfamiliar: unfamiliar(r), label: unfamiliar(r) || statusOf(r) !== 'known' ? '' : labelOf(r) }));
@@ -77,21 +78,36 @@
   const day = (d, y) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
   const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const gapText = (ms) => (ms < 5400000 ? `${Math.max(1, Math.round(ms / 60000))} minutes` : `${Math.round(ms / 3600000)} hours`);
+  const poor = (r) => (r.result.evidence || {}).quality || [];
   const explain = (r, f) => {
     const x = r.result, n = (x.detections || []).length, t = x.top, out = [];
     if (r.kind === 'audio') out.push(n ? `BirdNET matched ${n} moment${n > 1 ? 's' : ''} in this ${Math.round((x.evidence || {}).duration_s || 0)}-second clip.` : 'BirdNET matched no species in this clip.');
     else out.push(n ? `MegaDetector found ${n} subject${n > 1 ? 's' : ''}; SpeciesNet then named what is inside the box.` : 'MegaDetector found no animal, person or vehicle.');
     if (t && statusOf(r) === 'unknown') out.push(`The closest guess is ${t.common} at ${t.confidence.toFixed(2)}, too weak to use.`);
     out.push(...(x.notes || []));
+    if (t && t.measured) out.push(`In tests, answers scored like this were right about ${Math.round(t.confidence * 100)}% of the time.`);
+    const also = (x.others || {}).species || [], together = also.filter((s) => s.overlaps);
+    if (together.length) out.push(`Overlapping calls: ${together.map((s) => `${s.common} (${s.confidence.toFixed(2)})`).join(', ')} in the same 3 seconds.`);
+    if (also.length > together.length) out.push(`Also heard in this clip: ${also.filter((s) => !s.overlaps).map((s) => `${s.common} (${s.confidence.toFixed(2)})`).join(', ')}.`);
+    if ((x.others || {}).animals) out.push(`${x.others.animals} animals are visible in this photo.`);
+    if (poor(r).length) out.push(`File quality: ${poor(r).join(', ')}.`);
     if (r.ext && r.ext.out_of_range) out.push(r.ext.out_of_range);
-    if (f) {
+    if (f && f.conflict) {
+      const p = find(f.partner), a = r.result.top, b = p.result.top;
+      const names = `The ${r.kind === 'image' ? 'photo' : 'recording'} says ${a.common} (${a.confidence.toFixed(2)}); the ${p.kind === 'image' ? 'photo' : 'recording'} ${p.name}, ${gapText(f.gap)} apart, says ${b.common} (${b.confidence.toFixed(2)}).`;
+      out.push(f.winner ? `${names} The ${find(f.winner).kind === 'image' ? 'photo' : 'recording'} is clearly stronger, so ${find(f.winner).result.top.common} is used, with less confidence.` : `${names} Neither is clearly stronger, so no name is accepted until a person has checked.`);
+    } else if (f) {
       const p = find(f.partner), what = p.kind === 'image' ? 'photo' : 'recording';
       out.push(f.gap === null ? `A ${what} from this site (${p.name}) shows the same species. The files don’t both carry a time, so the confidence was not raised.`
         : `A ${what} from this site (${p.name}), ${gapText(f.gap)} apart, shows the same species. Together: ${f.conf.toFixed(2)}, against ${r.result.top.confidence.toFixed(2)} alone.`);
     }
+    if (!f && t && !OTHER[x.status]) out.push(r.kind === 'audio' ? 'No matching photo from this site, so this rests on sound and location.' : 'No matching recording from this site, so this rests on the photo and location.');
     if (r.review) out.push(`A reviewer marked this as ${C.STATUS[r.review].toLowerCase()}; the model said ${(OTHER[x.status] || C.STATUS[x.status]).toLowerCase()}.`);
     return out.map(C.esc).join(' ');
   };
+
+  // a second species drawn over the same seconds as a stronger one
+  const overlapping = (all, e) => all.some((o) => o.key !== e.key && o.confidence > e.confidence && o.confidence >= .4 && e.confidence >= .4 && o.t0 < e.t1 && e.t0 < o.t1);
 
   function build(D) {
     const list = rows.slice().sort((a, b) => when(b) - when(a)), real = {}, live = new Map(rows.map((r) => [r.id, r]));
@@ -99,15 +115,15 @@
     const clusters = groups.clusters.map((c) => ({ ...c, rows: c.members.map((m) => live.get(m)).filter((r) => r && statusOf(r) !== 'noise' && unfamiliar(r)) })).filter((c) => c.rows.length > 1);
     const clusterOf = {}; clusters.forEach((c) => c.rows.forEach((r) => (clusterOf[r.id] = c.id)));
     const SPECIES = {}, REC = {}, FRAMES = {};
-    const pairs = window.fuseSources(rows.filter((r) => r.result.top).map((r) => ({ id: r.id, kind: r.kind, site: r.site, sci: r.result.top.scientific, conf: r.result.top.confidence, status: statusOf(r), reviewed: !!r.review,
+    const pairs = window.fuseSources(rows.filter((r) => r.result.top).map((r) => ({ id: r.id, kind: r.kind, site: r.site, sci: r.result.top.scientific, group: r.result.top.group || null, poor: poor(r).length > 0, conf: r.result.top.confidence, status: statusOf(r), reviewed: !!r.review,
       at: r.result.recorded_at ? +new Date(r.result.recorded_at) : null, outOfArea: !!(r.result.out_of_area || (r.ext && r.ext.out_of_range)) })));
 
     const OBS = list.map((r) => {
-      const x = r.result, t = x.top, ev = x.evidence || {}, both = pairs[r.id], mate = both && find(both.partner).result.top, st = both ? both.status : statusOf(r), d = when(r), own = t ? t.confidence : 0, conf = both ? both.conf : own, label = labelOf(r);
-      const spId = `${r.kind}:${st === 'unknown' ? 'unknown' : st === 'noise' ? 'noise-' + x.status : t.key}`;
-      SPECIES[spId] = { common: label, sci: st === 'known' || st === 'ambiguous' ? t.scientific || '' : '', sil: st === 'noise' ? 'noise' : r.kind === 'image' ? 'paw' : st === 'unknown' ? 'noise' : 'bird' };
+      const x = r.result, t = x.top, ev = x.evidence || {}, both = pairs[r.id], mate = both && find(both.partner).result.top, st = both ? both.status : statusOf(r), d = when(r), own = t ? t.confidence : 0, conf = both ? both.conf : own, decided = both && both.conflict && both.winner ? find(both.winner) : null, label = labelOf(decided || r), t1 = decided ? decided.result.top : t;
+      const spId = `${r.kind}:${st === 'unknown' ? 'unknown' : st === 'noise' ? 'noise-' + x.status : t1.key}`;
+      SPECIES[spId] = { common: label, sci: st === 'known' || st === 'ambiguous' ? t1.scientific || '' : '', sil: st === 'noise' ? 'noise' : t1 && t1.group === 'aves' ? 'bird' : r.kind === 'image' ? 'paw' : st === 'unknown' ? 'noise' : 'bird' };
       const o = { id: r.id, upload: true, file: r.name, date: day(d), fullDate: day(d, true), time: clock(d), timeLabel: x.recorded_at ? 'Recorded' : 'Uploaded',
-        site: r.site, sp: spId, status: st, modelStatus: x.status, source: both ? 'both' : r.kind, kind: r.kind, partner: both ? both.partner : null, conf, cluster: clusterOf[r.id] || null, outOfRange: !!(x.out_of_area || (r.ext && r.ext.out_of_range)),
+        site: r.site, sp: spId, status: st, modelStatus: x.status, source: both ? 'both' : r.kind, kind: r.kind, partner: both ? both.partner : null, conflict: !!(both && both.conflict), lowq: poor(r), conf, cluster: clusterOf[r.id] || null, outOfRange: !!(x.out_of_area || (r.ext && r.ext.out_of_range)),
         audio: r.kind === 'audio' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null, image: r.kind === 'image' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null,
         habitat: x.habitat ? { text: x.habitat.text, conf: x.habitat.score } : { text: '', conf: 0 }, uncertainty: 1 - conf, explain: explain(r, both), whyNot: null,
         tax: (x.candidates || []).map((c) => [C.esc(c.common), c.confidence]), notes: r.notes,
@@ -115,7 +131,7 @@
       if (r.kind === 'audio' && ev.spectrogram) {
         o.rec = `REC-${r.id.slice(3)}`; const s0 = ev.segment_start_s, h = new Date(d.getTime() + s0 * 1000);
         // very weak guesses only clutter the picture; the best match is always drawn
-        const evs = ev.events.filter((e) => e.confidence >= .3 || (t && e.key === t.key)).map((e, i) => ({ id: `e${i}`, label: e.common, key: e.key, status: t && e.key === t.key ? st : 'ambiguous', conf: e.confidence, t0: e.t0, t1: e.t1, f0: e.f0, f1: e.f1, obs: r.id }));
+        const evs = ev.events.filter((e) => e.confidence >= .3 || (t && e.key === t.key)).map((e, i) => ({ id: `e${i}`, label: e.common, key: e.key, status: t && e.key === t.key ? st : 'ambiguous', tint: overlapping(ev.events, e) ? 2 : 0, labelPos: overlapping(ev.events, e) ? 'below' : '', conf: e.confidence, t0: e.t0, t1: e.t1, f0: e.f0, f1: e.f1, obs: r.id }));
         const mine = evs.filter((e) => t && e.key === t.key).sort((a, b) => b.conf - a.conf)[0];
         o.ev = mine ? mine.id : null;
         REC[o.rec] = { id: o.rec, site: r.site, recorder: C.esc(r.name), device: `from ${Math.round(s0)} s of ${Math.round(ev.duration_s)} s`, sr: 'analysed at 48 kHz', date: day(d, true), start: [h.getHours(), h.getMinutes(), h.getSeconds()],
@@ -123,7 +139,7 @@
       }
       if (r.kind === 'image' && r.thumb) {
         o.frame = `IMG-${r.id.slice(3)}`;
-        FRAMES[o.frame] = { id: o.frame, site: r.site, cam: 'Upload', date: day(d, true), time: clock(d), temp: '', scene: 'day', label, status: st, conf, obs: r.id, photo: r.thumb.src, pw: r.thumb.w, ph: r.thumb.h, boxes: (x.detections || []).map((b) => b.bbox).filter(Boolean) };
+        FRAMES[o.frame] = { id: o.frame, site: r.site, cam: 'Upload', date: day(d, true), time: clock(d), temp: '', scene: 'day', label: labelOf(r), status: st, conf: own, lowq: poor(r).length > 0, animals: (x.others || {}).animals || 0, obs: r.id, photo: r.thumb.src, pw: r.thumb.w, ph: r.thumb.h, boxes: (x.detections || []).map((b) => b.bbox).filter(Boolean) };
       }
       real[r.id] = o;
       return o;
@@ -132,7 +148,7 @@
     OBS.filter((o) => o.partner).forEach((o) => {
       const p = real[o.partner];
       if (o.kind === 'audio') o.frame = p.frame; else { o.rec = p.rec; o.ev = p.ev; }
-      if (o.kind === 'image' && FRAMES[o.frame]) FRAMES[o.frame].match = { obs: p.id, time: p.time };
+      if (o.kind === 'image' && !o.conflict && FRAMES[o.frame]) FRAMES[o.frame].match = { obs: p.id, time: p.time };
     });
 
     const picture = (r) => (r.kind === 'audio' ? (r.result.evidence || {}).spectrogram : r.thumb && r.thumb.src);
@@ -151,7 +167,9 @@
     const QUEUE = [
       ...Object.values(CLUSTERS).map((c) => ({ id: c.id, name: c.name, kind: 'cluster', group: c.group, novelty: c.nearest ? Math.max(0, 1 - c.nearest[1]) : null, rank: 100 + c.detections, heard: c.detections, sites: c.sites.length, siteIds: c.sites,
         reason: `${c.detections} similar ${c.kind === 'audio' ? 'sounds' : 'photos'} at ${c.sites.length} site${c.sites.length > 1 ? 's' : ''}, none matched to a species expected here` })),
-      ...OBS.filter((o) => !o.cluster && !live.get(o.id).review && (o.status === 'unknown' || o.status === 'ambiguous' || (o.status === 'known' && o.outOfRange))).map((o) => ({ id: o.id, name: short(o.file), kind: 'obs', group: SPECIES[o.sp].common, novelty: null, heard: 1, sites: 1, siteIds: [o.site],
+      ...OBS.filter((o) => o.conflict && o.kind === 'audio').map((o) => ({ id: o.id, name: short(o.file), kind: 'obs', group: `${o.audio.label} or ${o.image.label}?`, novelty: null, heard: 1, sites: 1, siteIds: [o.site], rank: pairs[o.id].winner ? 45 : 90,
+        reason: `Sound and photo disagree: ${o.audio.label} (${o.audio.conf.toFixed(2)}) against ${o.image.label} (${o.image.conf.toFixed(2)})${pairs[o.id].winner ? '. The stronger one was used; please check' : ''}` })),
+      ...OBS.filter((o) => !o.conflict && !o.cluster && !live.get(o.id).review && (o.status === 'unknown' || o.status === 'ambiguous' || (o.status === 'known' && o.outOfRange))).map((o) => ({ id: o.id, name: short(o.file), kind: 'obs', group: SPECIES[o.sp].common, novelty: null, heard: 1, sites: 1, siteIds: [o.site],
         rank: o.outOfRange ? 50 + o.conf : o.status === 'unknown' ? 30 : 10 - o.conf,
         reason: o.outOfRange ? 'Species not expected at this site: check for a misidentification or a new record' : o.status === 'unknown' ? 'No species matched, and nothing similar uploaded yet' : 'The model is not sure enough to confirm this' })),
     ].sort((a, b) => b.rank - a.rank).map((q) => ({ ...q, fit: '', status: 'New', who: null }));

@@ -115,6 +115,25 @@
 
   C.fetchJSON = fetchJSON;
 
+  // Phones record AAC (.m4a, sometimes labelled .mp3), which the service can't open. The browser can, so it sends a WAV.
+  const converted = new WeakSet();
+  const needsConverting = async (f) => {
+    const b = new Uint8Array(await f.slice(0, 12).arrayBuffer()), text = String.fromCharCode(...b);
+    return text.slice(4, 8) === 'ftyp' || (b[0] === 0xff && (b[1] & 0xf6) === 0xf0);   // MP4 container, or raw AAC
+  };
+  const toWav = async (f) => {
+    let audio;
+    try { audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await f.arrayBuffer()); }
+    catch (e) { throw new Error('this browser could not open the recording; try WAV or MP3'); }
+    const n = audio.length, k = audio.numberOfChannels, v = new DataView(new ArrayBuffer(44 + n * 2)), ch = [...Array(k).keys()].map((c) => audio.getChannelData(c));
+    const str = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 48000, true); v.setUint32(28, 96000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { let s = 0; for (const c of ch) s += c[i]; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s / k)) * 32767, true); }
+    converted.add(f);
+    return new Blob([v.buffer], { type: 'audio/wav' });
+  };
+
   const resultHTML = (r) => {
     const t = r.top;
     if (!t) return `<div class="upres__head">${C.tag(r.status === 'noise' ? 'noise' : 'unknown')}<b>${r.status === 'noise' ? 'No clear call' : 'Unidentified'}</b></div>${(r.notes || []).map((n) => `<div class="upres__note">${C.esc(n)}</div>`).join('')}`;
@@ -124,8 +143,11 @@
     const alts = (r.candidates || []).slice(1, 4).map((c) => `${C.esc(c.common)} ${c.confidence.toFixed(2)}`).join(' · ');
     return `<div class="upres__head"><span class="tag tag--${status}"><i></i>${label}</span>
         <b>${C.esc(t.common)}</b>${sci}<span class="mono">${t.confidence.toFixed(2)}</span></div>
-      <div class="upres__meta mono">${r.kind === 'audio' ? `${(r.detections || []).length} detections` : `${(r.detections || []).length} boxes`} · ${r.source === 'wider-search' ? 'wider search' : r.kind === 'audio' ? 'BirdNET · Nilgiri species list' : 'SpeciesNet · India filter'} · ${r.seconds}s</div>
+      <div class="upres__meta mono">${r.kind === 'audio' ? `${(r.detections || []).length} detection${(r.detections || []).length === 1 ? '' : 's'}` : `${(r.detections || []).length} box${(r.detections || []).length === 1 ? '' : 'es'}`} · ${r.source === 'wider-search' ? 'wider search' : r.kind === 'audio' ? 'BirdNET · Nilgiri species list' : 'SpeciesNet + local examples'} · ${r.seconds}s</div>
       ${alts ? `<div class="upres__meta">Also possible: ${alts}</div>` : ''}
+      ${((r.others || {}).species || []).length ? `<div class="upres__meta">Also in this clip: ${r.others.species.slice(0, 4).map((s) => `${C.esc(s.common)} ${s.confidence.toFixed(2)}${s.overlaps ? ' (overlapping)' : ''}`).join(' · ')}</div>` : ''}
+      ${(r.others || {}).animals ? `<div class="upres__meta">${r.others.animals} animals in this photo</div>` : ''}
+      ${((r.evidence || {}).quality || []).length ? `<div class="upres__note upres__note--warn">File quality: ${C.esc(r.evidence.quality.join(', '))}</div>` : ''}
       ${(r.notes || []).map((n) => `<div class="upres__note">${C.esc(n)}</div>`).join('')}
       <div class="upres__ext" aria-live="polite"></div>`;
   };
@@ -149,8 +171,8 @@
     dlg.innerHTML = `<form class="sheet__card upform">
       <h2 style="margin:0">Upload and analyse</h2>
       <label class="field"><span class="label">Site</span><select class="select" name="site">${Object.entries(D.SITES).map(([k, s]) => `<option value="${k}" ${k === site ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
-      <label class="field"><span class="label">Recordings or camera-trap images</span><input class="input" style="padding-top:8px" type="file" name="files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,image/jpeg,image/png,image/webp" required>
-        <span class="hint">WAV, FLAC, MP3 or OGG up to 200 MB each · JPEG, PNG or WebP up to 50 MB.
+      <label class="field"><span class="label">Recordings or camera-trap images</span><input class="input" style="padding-top:8px" type="file" name="files" multiple accept="audio/*,.wav,.flac,.mp3,.ogg,.m4a,.aac,image/jpeg,image/png,image/webp" required>
+        <span class="hint">WAV, FLAC, MP3, OGG or phone recordings (M4A) up to 200 MB each · JPEG, PNG or WebP up to 50 MB.
         ${canAnalyse ? 'Each file is identified by BirdNET (calls) or SpeciesNet (photos), then checked against GBIF records and Wikipedia.' : 'Analysis is not connected: set <code>analysisUrl</code> in <code>js/config.js</code>.'}
         ${C.uploads ? ' Results are kept in this browser only.' : ''}</span></label>
       <ul class="uplist uplist--results" aria-live="polite"></ul>
@@ -183,7 +205,7 @@
             row(i).scrollIntoView({ block: 'nearest' });
             try {
               const fd = new FormData();
-              fd.append('file', f, f.name); fd.append('lat', s.lat); fd.append('lon', s.lon); fd.append('external', 'false');
+              fd.append('file', kind === 'audio' && await needsConverting(f) ? await toWav(f) : f, kind === 'audio' && converted.has(f) ? f.name.replace(/\.\w+$/, '') + '.wav' : f.name); fd.append('lat', s.lat); fd.append('lon', s.lon); fd.append('external', 'false');
               const r = await fetchJSON(`${C.analysisUrl}/analyze`, { method: 'POST', body: fd }, kind === 'audio' ? 600000 : 120000);
               say(i, 'analysed'); ok++;
               let upId = null;
@@ -384,9 +406,10 @@
     } else if (o.whyNot) {
       compare = `<div class="compare"><h4>Why not ${C.esc(sp(o.whyNot.sp).common)}?</h4><p class="mono muted" style="margin:0;font-size:11.5px">Ruled out by ${C.esc(o.whyNot.delta)}.</p></div>`;
     }
+    const quality = (o.lowq || []).length ? ` ${C.lowq()}` : '';
     host.innerHTML = `<div class="evid">
       <div class="evid__subject">
-        <h3>${C.sil(s.sil)}${C.esc(s.common)}</h3><div>${C.tag(o.status)}</div>
+        <h3>${C.sil(s.sil)}${C.esc(s.common)}</h3><div>${C.tag(o.status)}${quality}</div>
         <span class="sci">${C.esc(s.sci)}</span>
         <span class="id">${o.id} · ${o.date} ${o.time} IST · ${site.name}</span>
       </div>
@@ -419,7 +442,7 @@
     return `<button class="frame ${selected ? 'is-sel' : ''}" type="button" data-frame="${f.id}" data-obs="${f.obs}" aria-label="${C.esc(f.label)} at ${s.name}, ${f.time}">
       <div class="frame__img">${C.frameSVG(f, f.id.replace(/\W/g, ''))}</div>
       <div class="frame__cap"><b>${C.esc(f.label)}</b>${C.conf(f.conf, f.status)}</div>
-      <div class="frame__sub">${C.tag(f.status)}${f.lowq ? C.lowq() : ''}<span>${f.cam} · ${s.name}</span></div>
+      <div class="frame__sub">${C.tag(f.status)}${f.lowq ? C.lowq() : ''}<span>${f.animals ? `${f.animals} animals · ` : ''}${f.cam} · ${s.name}</span></div>
       ${f.match ? `<span class="match" data-match="${f.match.obs}">${C.icon('link')}Matched with audio ${f.match.time}</span>` : ''}
     </button>`;
   };

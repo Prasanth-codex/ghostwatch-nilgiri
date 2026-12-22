@@ -809,3 +809,17 @@ body:has(.app)::before { display: none; }
   .report th, .report td { text-align: left; vertical-align: top; padding: 5pt 6pt; border-bottom: 1px solid #bbb; }
   .report tr { break-inside: avoid; }
 }
+
+/* measured accuracy (Explore) */
+.acc { display: grid; grid-template-columns: minmax(0, 1fr) 190px 190px; gap: 28px; align-items: start; }
+.acc h3 { font: 600 12.5px/1.2 var(--f-sans); margin: 0 0 8px; }
+.acc .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acc .tbl th, .acc .tbl th.num { white-space: normal; vertical-align: bottom; }
+.acc .tbl tbody tr { cursor: default; }
+.acc__main { min-width: 0; overflow-x: auto; }
+.acc__note { margin: 12px 0 0; max-width: 78ch; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+@media (max-width: 1100px) { .acc { grid-template-columns: 1fr 1fr; } .acc__main { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .acc { grid-template-columns: minmax(0, 1fr); } }
+/* the filters wrap on phones instead of making the page wider than the screen */
+@media (max-width: 860px) { .app .topbar { flex-wrap: wrap; overflow-x: visible; padding: 14px 16px 8px; } .app .topbar .search { width: 100%; margin-left: 0; } }
+.panel > div[style*="overflow-x"], .acc__main { position: relative; }

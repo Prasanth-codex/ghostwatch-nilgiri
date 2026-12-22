@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / 'ml'))
 from engine import OOTY, Engine, kind_of, parse_date  # noqa: E402
 from evidence import taken_at  # noqa: E402
 
-VERSION = '0.3.0'
+VERSION = '0.4.0'
 MAX_MB = {'audio': 200, 'image': 50}
 ORIGINS = [o.strip() for o in os.environ.get(
     'ALLOWED_ORIGINS',
@@ -44,7 +44,7 @@ engine = Engine(audio=os.environ.get('CANOPY_AUDIO', '1') != '0',
 model_lock = threading.Lock()  # the models are not thread-safe: one analysis at a time
 state = {'ready': False, 'error': None}
 
-app = FastAPI(title='Canopy analysis', version=VERSION)
+app = FastAPI(title='GhostWatch analysis', version=VERSION)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r'https://(?:ghostwatch|canopy)-nilgiri(-[\w-]+)?\.vercel\.app',
                    allow_methods=['GET', 'POST'], allow_headers=['*'])
 
@@ -66,7 +66,7 @@ def startup():
 
 @app.get('/')
 def index():
-    return {'service': 'Canopy analysis', 'version': VERSION,
+    return {'service': 'GhostWatch analysis', 'version': VERSION,
             'endpoints': {'GET /health': 'readiness', 'POST /analyze': 'multipart: file, lat, lon, date, external',
                           'POST /cluster': 'JSON: {items: [{id, kind, embedding, unfamiliar, label}]}'}}
 
@@ -75,7 +75,7 @@ def index():
 def health():
     return {'ok': True, 'ready': state['ready'], 'error': state['error'], 'version': VERSION,
             'audio': engine.want_audio, 'images': engine.want_images,
-            'trained_heads': sorted(engine.heads)}
+            'trained_heads': sorted(engine.heads), 'local_model': bool(engine.local)}
 
 
 @app.post('/analyze')
@@ -139,7 +139,7 @@ class ClusterRequest(BaseModel):
 def cluster_uploads(req: ClusterRequest):
     from cluster import cluster
     try:
-        return cluster([i.model_dump() for i in req.items])
+        return cluster([i.model_dump() for i in req.items], engine.cuts())
     except ValueError as e:  # bad base64, or fingerprints of different lengths
         raise HTTPException(422, f'a fingerprint could not be read ({e})')
 

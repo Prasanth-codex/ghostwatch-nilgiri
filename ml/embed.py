@@ -97,21 +97,25 @@ def _resnet():
     return _RESNET
 
 
-def image_embedding(path, bbox=None):
+def crop(im, bbox=None):
     """bbox: MegaDetector [x, y, w, h] as fractions of the image; crops the animal with a margin."""
+    if bbox:
+        W, H = im.size
+        x, y, w, h = bbox
+        m = 0.1  # keep a little context around the animal
+        box = (max(0, (x - m * w) * W), max(0, (y - m * h) * H),
+               min(W, (x + w * (1 + m)) * W), min(H, (y + h * (1 + m)) * H))
+        if box[2] - box[0] >= 16 and box[3] - box[1] >= 16:
+            im = im.crop(box)
+    return im
+
+
+def image_embedding(path, bbox=None):
     import torch
     from PIL import Image
     model, tf, dev = _resnet()
     with Image.open(path) as im:
-        im = im.convert('RGB')
-        if bbox:
-            W, H = im.size
-            x, y, w, h = bbox
-            m = 0.1  # keep a little context around the animal
-            box = (max(0, (x - m * w) * W), max(0, (y - m * h) * H),
-                   min(W, (x + w * (1 + m)) * W), min(H, (y + h * (1 + m)) * H))
-            if box[2] - box[0] >= 16 and box[3] - box[1] >= 16:
-                im = im.crop(box)
+        im = crop(im.convert('RGB'), bbox)
         with torch.no_grad():
             v = model(tf(im).unsqueeze(0).to(dev))[0]
     return v.float().cpu().numpy()

@@ -22,6 +22,33 @@ test('reviewer decisions and out-of-area warnings stand', () => {
   assert.equal(fuseSources([audio, { ...photo, outOfArea: true }]).a.status, 'ambiguous');
 });
 
+const koel = { id: 'a', kind: 'audio', site: 's1', sci: 'Eudynamys scolopaceus', group: 'aves', conf: 0.95, at: T, status: 'known' };
+const fowl = { id: 'p', kind: 'image', site: 's1', sci: 'Gallus sonneratii', group: 'aves', conf: 0.45, at: T + 600000, status: 'ambiguous' };
+test('when sound and photo disagree, the clearly stronger one decides, with less confidence', () => {
+  const r = fuseSources([koel, fowl]);
+  assert.equal(r.a.conflict, true); assert.equal(r.a.winner, 'a'); assert.equal(r.p.winner, 'a'); assert.equal(r.a.status, 'known');
+  assert.ok(r.a.conf <= 0.95 && r.a.conf > 0.7);
+  assert.deepEqual(fuseSources([fowl, koel]), r);
+});
+test('when sound and photo disagree and neither is clearly stronger, a person decides', () => {
+  const r = fuseSources([koel, { ...fowl, conf: 0.9, status: 'known' }]);
+  assert.equal(r.a.winner, null); assert.equal(r.a.status, 'ambiguous'); assert.equal(r.p.status, 'ambiguous'); assert.ok(r.a.conf <= 0.5);
+});
+test('a poor or out-of-area source loses weight in a conflict', () => {
+  assert.equal(fuseSources([koel, { ...fowl, conf: 0.9, status: 'known', outOfArea: true }]).a.winner, 'a');
+  assert.equal(fuseSources([{ ...koel, outOfArea: true, conf: .99 }, { ...fowl, conf: 0.15 }]).a.status, 'ambiguous');
+});
+test('two different kinds of animal, another time, or a reviewed file are not a conflict', () => {
+  for (const change of [{ group: 'mammalia' }, { group: null }, { at: T + 3600000 }, { at: null }, { site: 's2' }, { reviewed: true }]) assert.deepEqual(fuseSources([koel, { ...fowl, ...change }]), {});
+});
+test('a match hours away does not hide a contradiction minutes away, one in the same half hour does', () => {
+  const late = { ...koel, id: 'b', sci: fowl.sci, at: T + 4 * 3600000 };
+  const r = fuseSources([koel, fowl, late]);
+  assert.equal(r.a.conflict, true); assert.equal(r.p.partner, 'a'); assert.equal(r.b.partner, 'p'); assert.ok(!r.b.conflict);
+  assert.ok(!fuseSources([koel, fowl, { ...late, at: T + 900000 }]).p.conflict);
+});
+test('one missing source changes nothing', () => { assert.deepEqual(fuseSources([koel]), {}); });
+
 global.window = {}; eval(fs.readFileSync(path.join(__dirname, '../ghost-data.js'), 'utf8'));
 const G = global.window.GHOST;
 test('at 30 units the page picks exactly the sites the Python analysis picked', () => {

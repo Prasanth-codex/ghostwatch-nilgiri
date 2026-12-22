@@ -1,6 +1,6 @@
 # GhostWatch AI: ML pipeline
 
-Pretrained models, no training needed to get a first score:
+Pretrained models, plus a small layer learned from local examples (`calibrate.py`):
 - **Audio** → BirdNET (birdnetlib), species limited to what is expected around Ooty.
 - **Camera-trap images** → SpeciesNet (MegaDetector + species classifier), geofenced to India.
 
@@ -40,7 +40,16 @@ The tunnel address changes on every start, so the script always redeploys.
 To use a classifier trained on labelled data, run `ml/train.py` (see `--help`), then restart
 `go_live.py`. The classifier steps aside for anything unlike its training data.
 
+## Local layer (optional, recommended)
+
+Without these files the service still runs, on BirdNET, SpeciesNet and ResNet-50 fingerprints.
+
+1. Put `dinov2_vits14_pretrain.pth` (88 MB, https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth) in `ml/models/ssl/`.
+2. `python ml/fetch_testset.py` downloads the labelled iNaturalist files, `python ml/benchmark.py --kind audio` and `--kind image` analyse them.
+3. `python ml/calibrate.py` writes `ml/models/nilgiri.joblib` and the accuracy table on the site.
+
 ## Files
+- `ssl_embed.py`, `local_id.py`: self-supervised photo fingerprints; species library, sound space, measured confidence.
 - `predict.py`: runs the models and writes one row per detection.
 - `evaluate.py`: precision / recall / F1 overall and per species, cut-off sweep, top-1 accuracy, common mistakes.
 - `labels.py`: maps every name a model or answer key might use onto one key (Canopy's species ids where we have them).
@@ -49,7 +58,7 @@ To use a classifier trained on labelled data, run `ml/train.py` (see `--help`), 
 ```
 ml\.venv\Scripts\python -m unittest discover -s ml/tests -v
 ```
-55 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
+62 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
 friendly errors, the upload service, clustering, and real model runs on `ml/samples` (sample files are not in the repository). Sample result: images 9/9 correct (100% precision).
 
 ## Known gaps
