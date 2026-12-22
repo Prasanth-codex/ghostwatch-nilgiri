@@ -422,9 +422,14 @@
         ${opts.compact ? '' : `<div class="ev-row ev-row--unc"><dt>Uncertainty</dt><dd>${C.conf(o.uncertainty, 'noise', true)}</dd></div>`}
       </dl>
       <p class="evid__explain">${o.explain}</p>
+      <div data-next hidden></div>
       ${opts.compact ? '' : compare}
       ${o.tax.length ? `<div><div class="sc" style="margin-bottom:6px;font-size:11.5px">${o.upload ? 'What the model considered' : 'How far the model is sure'}</div><div class="tax">${tax}</div></div>` : ''}
     </div>`;
+    if (window.showAdvice) {
+      const evs = o.upload && o.rec && D.REC[o.rec] ? D.REC[o.rec].events : [], f = o.upload && o.frame && D.FRAMES[o.frame];
+      showAdvice(host.querySelector('[data-next]'), adviceFor(o, { sensitive: s.sensitive, overlap: evs.some((e) => e.tint === 2), animals: f ? f.animals : 0 }));
+    }
     if (!opts.compact && o.whyNot && o.whyNot.thisF) {
       const k = KIND[o.sp] || 'laugh', rk = KIND[o.whyNot.sp] || k;
       requestAnimationFrame(() => {

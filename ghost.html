@@ -56,6 +56,7 @@
           <div class="card__head"><h2 id="h-list">Site by site</h2>
             <div class="g-filters"><label><span class="visually-hidden">Finding</span><select class="select" id="g-verdict"></select></label></div></div>
           <p class="g-note" id="g-vnote"></p>
+          <div id="g-next" hidden></div>
           <div class="g-scroll"><table class="tbl" id="g-pairs"></table></div>
           <div class="tbl-foot"><span id="g-count"></span><button class="btn btn--sm" type="button" id="g-more">Show all</button></div>
         </section>
@@ -68,6 +69,7 @@
         <section class="card card--white" id="equipment" aria-labelledby="h-equip">
           <h2 id="h-equip">Equipment to check</h2>
           <p class="g-note" id="g-equipnote"></p>
+          <div id="g-equipnext" hidden></div>
           <div class="g-scroll"><table class="tbl" id="g-equip"></table></div>
         </section>
       </div>
@@ -101,6 +103,8 @@
 <div class="g-tip" id="g-tip" role="status" hidden></div>
 <script src="js/data.js"></script>
 <script src="js/ghost-data.js"></script>
+<script src="js/advice-data.js"></script>
+<script src="js/advice.js"></script>
 <script src="js/components.js"></script>
 <script src="js/backend.js"></script>
 <script src="js/fuse.js"></script>

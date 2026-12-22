@@ -1,0 +1,91 @@
+case_id,prompt
+known_both,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Accept the record after a quick look at the photo and the marked call. Two separate sources agree, so no extra visit is needed."
+known_sound,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Listen to the marked call once. If it sounds right, keep the record. A photo is helpful but not required."
+known_photo,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Check the box is on the animal. If it looks right, keep the record."
+ambiguous_sound,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not record the species yet. Listen again and compare with a reference call. Record again at the same place and time of day."
+ambiguous_photo,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not record the species yet. Look at other photos taken in the same minutes, and ask someone who knows the species."
+conflict_open,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Look at both files. There may be two animals: one calling and one in the photo. Record each only if its own evidence is clear."
+conflict_won,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Check the weaker file too before accepting. It may show a second animal."
+not_expected,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Treat it as a likely mistake first. Keep the original file and the exact place and time. If it still looks right, ask an expert before reporting it."
+lookalike,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Compare the coat pattern, tail and size with close relatives that live here. Do not record the species until a person has confirmed it."
+unknown_sound,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: It may be a frog or insect, which the sound model covers poorly, or a new sound. Keep the file, note the habitat, and record again at the same hour."
+unknown_photo,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Keep the photo. Note its size, colour and where it was. Ask a specialist for that kind of animal."
+cluster_sound,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: A repeated unknown call is worth a visit. Go at the time of day it was recorded, listen, and try to see the animal without disturbing it."
+cluster_photo,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Review the group together. One clear photo may identify them all. Ask a specialist to name the group."
+overlap,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Check each marked call separately. The weaker one needs its own confirmation."
+many_animals,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Count the animals by eye and check whether they are all the same species. Do not add up counts from several photos: they may be the same animals."
+poor_photo,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Treat the name with care. Clean the lens and check the camera angle and height at the next visit."
+poor_sound,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Treat the name with care. Check the microphone and move the recorder away from water, road or wind noise if possible."
+noise,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Nothing to record. This does not mean no animals were there. If it happens often, check the recorder position."
+empty,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Nothing to record. If many photos are empty, cut back grass or branches that move in front of the camera."
+person_vehicle,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not share the photo, to protect privacy. Handle it by your own office rules."
+ghost_loss,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not report a loss. Check the equipment and survey again before deciding."
+genuine_loss,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Visit soon. Search with more than one method and at the right time of day. Note any change in canopy, water or disturbance."
+likely_loss,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Plan a visit to confirm before acting on it."
+false_start,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not count this as a loss. No visit is needed only for this."
+phantom_gain,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not report an arrival. Listen to or look at the original files first."
+genuine_gain,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Confirm with one clear recording or photo, then report the arrival."
+missed_before,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not report an arrival. Earlier surveys probably missed it."
+unresolved,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not guess. Put the site on the list for another survey with working equipment."
+silent_device,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Check battery, memory card, settings and damage. Do not read the silence as missing animals."
+sensitive,"Translate the advice below from English into simple, everyday Tamil for forest field staff in Tamil Nadu. Translate every sentence, in the same order. Do not add, remove or change any instruction or warning. Reply with the Tamil translation only.
+
+Advice: Do not share the exact place in messages, photos or social media. Remove location data before sharing a picture."

@@ -469,6 +469,15 @@ legend { font-weight: 500; font-size: 12.5px; padding: 0; margin-bottom: 6px; }
 .ev-row--unc .conf__bar span { background: repeating-linear-gradient(90deg, var(--ink-3) 0 3px, transparent 3px 5px); }
 .evid__explain { margin: 0; font-size: 13px; line-height: 1.5; padding: 10px 12px; background: var(--paper-2); border-left: 2px solid var(--ink); }
 .evid__explain .mono { font-size: 12px; }
+.advice { padding: 11px 12px 12px; border: 1px solid var(--rule); display: grid; gap: 8px; }
+.advice[hidden] { display: none; }
+.advice__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.advice h4 { margin: 0; font: 600 13px/1.2 var(--f-sans); }
+.advice p { margin: 0; font-size: 13px; line-height: 1.55; max-width: 68ch; }
+.advice p[lang="ta"] { font-family: 'Noto Sans Tamil', 'Nirmala UI', 'Latha', var(--f-sans); line-height: 1.75; overflow-wrap: anywhere; }
+.advice__lang { display: flex; border: 1px solid var(--rule); border-radius: var(--r); }
+.advice__lang button { border: 0; background: none; color: var(--ink-2); font: 500 12px/1.2 var(--f-sans); padding: 6px 10px; min-height: 28px; cursor: pointer; }
+.advice__lang button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .compare h4 { margin: 0 0 7px; font: 600 12px/1.2 var(--f-sans); }
 .compare__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compare figure { margin: 0; display: grid; gap: 4px; }

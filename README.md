@@ -137,7 +137,7 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
 - **Grouping cut-offs:** chosen on half of the test species and checked on the other half, 12 times over ([`ml/calibrate.py`](ml/calibrate.py)).
-- **Automated tests:** 62 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 12 ([`js/tests/`](js/tests/)) for combined evidence and the planner, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+- **Automated tests:** 62 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 15 ([`js/tests/`](js/tests/)) for combined evidence, the planner and field advice, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
 
 ## Bonus mission: The Ghost Population
 
@@ -179,7 +179,7 @@ Presence AUC is 0.970 and the Brier score is 0.069.
 ```
 ml\.venv\Scripts\python ghost\analyse.py
 ml\.venv\Scripts\python -m unittest discover -s ghost\tests
-node --test js/tests/logic.test.js
+node --test js/tests/logic.test.js js/tests/advice.test.js
 ```
 Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost/requirements.txt)). The organisers' six CSV files are not in this repository: put them in `ghost\data`, or point to them with `--data <folder>`.
 
@@ -189,6 +189,7 @@ Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost
 |---|---|---|
 | **To review** | Filter predictions by status (known / ambiguous / unknown), source (audio / camera / both) and site | [`js/dashboard.js`](js/dashboard.js), `renderFilters`, `renderResults` |
 | **Why this prediction** | Explains each prediction's confidence across audio, image and habitat evidence | `renderConf` |
+| **What to do next** | Short field advice for each result, in English or Tamil. Tamil translated with Adaption, then corrected; not yet checked by a fluent reader | [`js/advice.js`](js/advice.js), [`adaption/`](adaption/) |
 | **Listen** | Uploads: the file's real spectrogram and sound, with BirdNET's detections boxed. Sample season: drawn spectrograms with example noise regions | `renderAudio` |
 | **Camera traps** | Frames with detection boxes. In the sample season, each frame is paired with the audio event recorded at the same moment  | `renderCamera`; `match` field in [`js/data.js`](js/data.js) |
 | **Your uploads** | Real results on every panel: spectrogram, playback, photo with boxes, evidence, review status and notes. Kept only in the visitor's browser (IndexedDB) | [`js/uploads.js`](js/uploads.js) |
@@ -283,7 +284,9 @@ js/dashboard.js    dashboard panels
 js/fuse.js         combines a recording and a photo, or flags that they disagree
 js/accuracy-data.js  measured results, written by ml/calibrate.py
 js/planner.js      best field sites for a budget
-js/tests/          12 automated tests
+js/advice.js       picks the field advice for a result; texts in js/advice-data.js
+adaption/          how the Tamil advice was made with Adaption
+js/tests/          15 automated tests
 js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
@@ -315,4 +318,4 @@ ml/requirements.txt  pinned versions
 5. **Run the change analysis on real Tamil Nadu surveys,** fed by the recordings and photos the platform identifies.
 
 ## Tech stack
-HTML / CSS / JavaScript · Supabase (PostgreSQL, Auth, Storage, row-level security) · Vercel · Python 3.11 · PyTorch (CUDA) · BirdNET · MegaDetector + SpeciesNet · DINOv2
+HTML / CSS / JavaScript · Supabase (PostgreSQL, Auth, Storage, row-level security) · Vercel · Python 3.11 · PyTorch (CUDA) · BirdNET · MegaDetector + SpeciesNet · DINOv2 · Adaption (Tamil field advice)

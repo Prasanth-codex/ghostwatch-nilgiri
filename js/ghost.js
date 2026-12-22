@@ -106,6 +106,7 @@ Canopy.ready.then(function () {
     const k = $('#g-verdict').value, key = KEY[k] || 'p_lost', rows = G.pairs.filter((p) => p.verdict === k).sort((a, b) => b[key] - a[key]);
     const when = /loss$/.test(k) && k !== 'ghost_loss', col = { p_stayed: 'Still there', p_never: 'Never there', p_gained: 'Arrived', p_lost: 'Lost' }[key];
     $('#g-vnote').textContent = PAIR[k][2];
+    showAdvice($('#g-next'), [k]);
     $('#g-pairs').innerHTML = `<thead><tr><th>Site</th><th>Species</th><th>Detected W0–W3</th>${when ? '<th>Lost between</th>' : ''}<th class="num">${col}</th></tr></thead><tbody>${rows.slice(0, all ? 999 : 12).map((p) =>
       `<tr data-site="${p.site_id}"><td><button type="button" class="btn-text">${p.site_id}</button></td><td>${p.species_id} <span class="muted">${guild(p.species_id)}</span></td>
        <td><span class="g-waves" role="img" aria-label="${[...p.raw_detected].map((x, i) => `${G.waves[i]} ${x === '1' ? 'yes' : 'no'}`).join(', ')}">${[...p.raw_detected].map((x) => `<i class="${x === '1' ? 'on' : ''}"></i>`).join('')}</span></td>${when ? `<td>${p.likely_lost_between.replace('-', '–')}</td>` : ''}<td class="num">${pct(p[key])}</td></tr>`).join('')}</tbody>`;
@@ -144,6 +145,7 @@ Canopy.ready.then(function () {
   /* equipment */
   const EQ = G.equipment, down = EQ.filter((q) => q.recorder_silent + q.camera_silent >= 3);
   $('#g-equipnote').textContent = `${down.length} of ${EQ.length} sites had 3 or more surveys with no recording at all in the last period. Repair these before reading silence there as a missing species.`;
+  if (down.length) showAdvice($('#g-equipnext'), ['silent_device']);
   $('#g-equip').innerHTML = `<thead><tr><th>Site</th><th>Region</th><th class="num">Silent recorder</th><th class="num">Silent camera</th><th class="num">Time recorded</th></tr></thead><tbody>${EQ.slice(0, 8).map((q) => `<tr><td><b>${q.site_id}</b></td><td>${title(q.region)}</td><td class="num">${q.recorder_silent} of 6</td><td class="num">${q.camera_silent} of 6</td><td class="num">${pct(q.time_recorded)}</td></tr>`).join('')}</tbody>`;
 
   /* regions */
