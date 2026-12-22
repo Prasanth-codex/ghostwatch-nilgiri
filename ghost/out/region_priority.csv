@@ -1,0 +1,4 @@
+region,weighted_loss_per_site,low,high,expected_losses,sure_or_likely,ghosts,uncertainty_per_site,silent_share,priority
+NORTH,5.3533,4.35,6.35,47.2058,39,12,4.3075,0.1875,0.9749
+CENTRAL,5.6357,4.75,6.5,43.9642,46,5,3.9177,0.1167,0.9548
+SOUTH,3.3493,2.0,4.65,25.9041,25,4,3.0492,0.0667,0.6511

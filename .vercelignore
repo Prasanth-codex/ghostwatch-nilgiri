@@ -9,3 +9,9 @@ ml
 server
 deploy
 build
+
+# Ghost Population: only the result tables in ghost/out are public
+ghost/data
+ghost/tests
+ghost/*.py
+ghost/requirements.txt

@@ -1,0 +1,135 @@
+{
+  "presence": {
+    "model": {
+      "accuracy": 0.9038,
+      "auc": 0.9704,
+      "average_precision": 0.9728,
+      "brier": 0.0685,
+      "log_loss": 0.2204,
+      "calibration_error": 0.0165
+    },
+    "any_detection": 0.7429,
+    "two_detections": 0.8233
+  },
+  "by_wave": [
+    {
+      "wave": "W0",
+      "model": 0.9217,
+      "raw": 0.8067
+    },
+    {
+      "wave": "W1",
+      "model": 0.9267,
+      "raw": 0.7867
+    },
+    {
+      "wave": "W2",
+      "model": 0.8933,
+      "raw": 0.72
+    },
+    {
+      "wave": "W3",
+      "model": 0.8733,
+      "raw": 0.6583
+    }
+  ],
+  "loss": {
+    "true": 101,
+    "model": {
+      "called": 86,
+      "correct": 65,
+      "precision": 0.7558,
+      "recall": 0.6436
+    },
+    "sure": {
+      "called": 46,
+      "correct": 41,
+      "precision": 0.8913,
+      "recall": 0.4059
+    },
+    "raw": {
+      "called": 120,
+      "correct": 47,
+      "precision": 0.3917,
+      "recall": 0.4653
+    },
+    "auc": 0.9395,
+    "brier": 0.0689
+  },
+  "gain": {
+    "true": 70,
+    "model_called": 58,
+    "model_correct": 38,
+    "raw_called": 120,
+    "raw_correct": 38
+  },
+  "ghost": {
+    "called": 21,
+    "still_there": 17
+  },
+  "trend_error": {
+    "raw": 0.145,
+    "model": 0.0788
+  },
+  "reliability": [
+    {
+      "said": 0.0254,
+      "true": 0.031,
+      "n": 872
+    },
+    {
+      "said": 0.1405,
+      "true": 0.153,
+      "n": 183
+    },
+    {
+      "said": 0.2455,
+      "true": 0.3165,
+      "n": 79
+    },
+    {
+      "said": 0.3491,
+      "true": 0.5,
+      "n": 66
+    },
+    {
+      "said": 0.4573,
+      "true": 0.48,
+      "n": 50
+    },
+    {
+      "said": 0.5434,
+      "true": 0.66,
+      "n": 50
+    },
+    {
+      "said": 0.6497,
+      "true": 0.5606,
+      "n": 66
+    },
+    {
+      "said": 0.7481,
+      "true": 0.7342,
+      "n": 79
+    },
+    {
+      "said": 0.8548,
+      "true": 0.8687,
+      "n": 99
+    },
+    {
+      "said": 0.9855,
+      "true": 0.9836,
+      "n": 856
+    }
+  ],
+  "field_plan": {
+    "error_removed": 17.0673,
+    "random_mean": 13.5872,
+    "better_than_random": 0.87
+  },
+  "interval_coverage": {
+    "inside": 25,
+    "of": 30
+  }
+}

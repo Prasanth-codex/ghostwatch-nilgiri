@@ -1,0 +1,37 @@
+file,issue,count,action
+habitat_by_wave.csv,site_id: stray spaces or mixed letter case,16,normalised
+habitat_by_wave.csv,wave: stray spaces or mixed letter case,9,normalised
+habitat_by_wave.csv,"canopy_fraction: missing (blank, NA or NULL)",6,kept as missing
+habitat_by_wave.csv,canopy_fraction: impossible value,5,treated as missing
+habitat_by_wave.csv,"fragmentation: missing (blank, NA or NULL)",14,kept as missing
+habitat_by_wave.csv,"disturbance_index: missing (blank, NA or NULL)",10,kept as missing
+habitat_by_wave.csv,disturbance_index: impossible value,5,treated as missing
+habitat_by_wave.csv,"water_availability: missing (blank, NA or NULL)",15,kept as missing
+habitat_by_wave.csv,water_availability: impossible value,6,treated as missing
+habitat_by_wave.csv,repeated rows,12,merged into one
+surveys.csv,survey_id: stray spaces or mixed letter case,103,normalised
+surveys.csv,site_id: stray spaces or mixed letter case,100,normalised
+surveys.csv,wave: stray spaces or mixed letter case,88,normalised
+surveys.csv,firmware: stray spaces or mixed letter case,113,normalised
+surveys.csv,modality: stray spaces or mixed letter case,89,normalised
+surveys.csv,time_of_day: stray spaces or mixed letter case,55,normalised
+surveys.csv,"active_minutes: missing (blank, NA or NULL)",57,kept as missing
+surveys.csv,active_minutes: impossible value,19,treated as missing
+surveys.csv,active_minutes: longer than scheduled,16,treated as missing
+surveys.csv,"noise_index: missing (blank, NA or NULL)",130,kept as missing
+surveys.csv,noise_index: impossible value,37,treated as missing
+surveys.csv,"obstruction_index: missing (blank, NA or NULL)",155,kept as missing
+surveys.csv,obstruction_index: impossible value,39,treated as missing
+surveys.csv,"rain_index: missing (blank, NA or NULL)",143,kept as missing
+surveys.csv,rain_index: impossible value,35,treated as missing
+surveys.csv,repeated rows,104,merged into one
+detector_outputs.csv,survey_id: stray spaces or mixed letter case,667,normalised
+detector_outputs.csv,species_id: stray spaces or mixed letter case,728,normalised
+detector_outputs.csv,reported_detection: written as true or false,213,converted to 1 or 0
+detector_outputs.csv,"reported_detection: missing (blank, NA or NULL)",4799,kept as missing
+detector_outputs.csv,"model_score: missing (blank, NA or NULL)",5184,kept as missing
+detector_outputs.csv,model_score: written as a percentage,263,divided by 100
+detector_outputs.csv,model_score: impossible value,200,treated as missing
+detector_outputs.csv,"event_count: missing (blank, NA or NULL)",4788,kept as missing
+detector_outputs.csv,event_count: impossible value,138,treated as missing
+detector_outputs.csv,repeated rows,1037,merged into one

@@ -14,6 +14,7 @@
 2. [Solution at a glance](#2-solution-at-a-glance)
 3. [AI pipeline](#3-ai-pipeline)
 4. [Evaluation and results](#4-evaluation-and-results)
+   - [Bonus mission: The Ghost Population](#bonus-mission-the-ghost-population)
 5. [Product features (with code evidence)](#5-product-features-with-code-evidence)
 6. [Data safety and access control](#6-data-safety-and-access-control)
 7. [How this meets the judging criteria](#7-how-this-meets-the-judging-criteria)
@@ -99,7 +100,50 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
 - **Grouping cut-offs:** measured on the same few public files. Photos: altered copies of one photo 0.90-0.98 similar, different subjects at most 0.57, cut-off 0.70. Audio: same species 0.72-0.76, different species 0.52-0.73, cut-off 0.74. The audio figures come from only 7 clips and the gap is narrow, so audio grouping is provisional.
-- **Automated tests:** 55 tests ([`ml/tests/`](ml/tests/)), covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+- **Automated tests:** 55 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+
+## Bonus mission: The Ghost Population
+
+*"Discover what is truly disappearing, not merely what is no longer being detected."*
+Open **Ghost Population** in the menu ([`ghost.html`](ghost.html)). The analysis is in [`ghost/`](ghost/) and the result tables are in [`ghost/out/`](ghost/out/). It uses the organisers' simulated detector data for 120 sites, 10 species and 4 survey periods (W0 to W3).
+
+**What was going wrong.** Between W0 and W3, recorded time per survey fell from 72% to 50% of the schedule, and silent devices rose from 4% to 12%. New firmware (F2), used in 56% of surveys from W2, finds more (29% against 17% of present species per survey) but also raises more false alarms (9% against 4%). Raw detections therefore report losses that never happened and hide some that did.
+
+| Mission objective | What was done | Where |
+|---|---|---|
+| Fix data inconsistencies | Mixed spellings, repeated rows, percentages, impossible values and gaps repaired, each one counted. Output from devices that recorded nothing is not treated as absence | [`clean.py`](ghost/clean.py), [`data_repairs.csv`](ghost/out/data_repairs.csv) |
+| Probability of presence in every period | Dynamic occupancy model: habitat-driven persistence and arrival, plus detector evidence weighed by firmware, recorded time, noise, obstruction, rain, time of day and how well the species suits the device | [`model.py`](ghost/model.py), [`presence_probability.csv`](ghost/out/presence_probability.csv) |
+| Genuine losses and misleading trends | Raw change compared with modelled change, for each site and species and each region | [`site_species_verdicts_blind.csv`](ghost/out/site_species_verdicts_blind.csv), [`regional_trends_blind.csv`](ghost/out/regional_trends_blind.csv) |
+| Uncertainty and priority regions | 80 refits on resampled sites give 90% ranges. Regions are ranked by weighted loss and remaining uncertainty | [`region_priority.csv`](ghost/out/region_priority.csv) |
+| Field sites within 30 units, at least 2 per region | Exact optimisation of the expected information about losses, weighted by conservation weight | [`analyse.py`](ghost/analyse.py), [`field_plan.csv`](ghost/out/field_plan.csv) |
+
+**Accuracy on known (CAL) sites**, 10-fold cross-validation with whole sites held out:
+
+| Check | Raw detections | Canopy |
+|---|---|---|
+| Presence calls correct | 74.3% | **90.4%** |
+| Presence calls correct in W3 | 65.8% | **87.3%** |
+| Reported losses that were real | 47 of 120 (39%) | **65 of 86 (76%)** |
+| Losses rated 80% or more likely that were real | – | **41 of 46 (89%)** |
+| Real losses found (of 101) | 47% | **64%** |
+| Average error in regional change | 14.5 points | **7.9 points** |
+
+Presence AUC is 0.970 and the Brier score is 0.069.
+
+**Findings on the 60 BLIND sites.** 60 local losses rated 80% or more likely and 50 more rated 50 to 80%, out of 600 site and species pairs. 21 species-at-site records went quiet but are most likely still there, and 35 "disappearances" were probably never there. SP03 declines in all three regions, SP01 in Central and North, SP07 in Central and SP05 in North. SP05 also declines in Central although raw detections show a small rise. North and Central come out as the priority regions, almost level. The field plan visits 17 sites for exactly 30 units (5 Central, 7 North, 5 South).
+
+**Limits.**
+- About a third of real losses are still missed.
+- The 90% ranges held the true regional change 25 times out of 30, so they are slightly narrow.
+- Model settings were chosen on the same CAL sites, so results on new sites may be a little lower.
+- The files do not label CAL and BLIND. The 60 sites in `reference_occupancy.csv` were taken as CAL and the other 60 as BLIND; BLIND sites never contribute a label.
+
+**Run it offline** (about 20 seconds, no internet, no GPU):
+```
+ml\.venv\Scripts\python ghost\analyse.py
+ml\.venv\Scripts\python -m unittest discover -s ghost\tests
+```
+Only pandas, NumPy and scikit-learn are needed ([`ghost/requirements.txt`](ghost/requirements.txt)). The organisers' six CSV files are not in this repository: put them in `ghost\data`, or point to them with `--data <folder>`.
 
 ## 5. Product features (with code evidence)
 
@@ -206,6 +250,9 @@ server/app.py      upload and clustering service (FastAPI)
 ml/evaluate.py     precision / recall / F1 against an answer key
 ml/labels.py       species name harmonisation and Nilgiri corrections
 ml/tests/          55 automated tests
+ghost.html, js/ghost.js, css/ghost.css   Ghost Population page
+ghost/             bonus mission: cleaning, model, decisions, 15 tests
+ghost/out/         bonus mission result tables
 ml/requirements.txt  pinned versions
 ```
 

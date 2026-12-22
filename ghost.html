@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Population · Canopy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/canopy.css">
+<link rel="stylesheet" href="css/ghost.css">
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/common.js"></script>
+</head>
+<body data-auth="required">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+
+    <main class="ghost">
+      <section class="card card--blue g-wide" aria-labelledby="h-head">
+        <h2 id="h-head">What is really disappearing</h2>
+        <div class="stats" id="g-stats"></div>
+        <p class="g-note" id="g-headnote"></p>
+      </section>
+
+      <section class="card card--white g-wide" aria-labelledby="h-trend">
+        <div class="card__head"><h2 id="h-trend">Species change by region, first period to last</h2>
+          <div class="g-seg" id="g-region" role="group" aria-label="Region"></div></div>
+        <div class="g-legend"><span><i class="g-key g-key--raw"></i>What the detectors show</span><span><i class="g-key g-key--model"></i>Corrected estimate, with 90% range</span></div>
+        <div id="g-trends"></div>
+      </section>
+
+      <section class="card card--white g-wide" aria-labelledby="h-effort">
+        <h2 id="h-effort">Why the raw numbers mislead: the monitoring changed</h2>
+        <div class="g-multi g-multi--4" id="g-effort"></div>
+        <p class="g-note" id="g-effortnote"></p>
+      </section>
+
+      <section class="card card--white g-wide" aria-labelledby="h-rich">
+        <h2 id="h-rich">Average species per site</h2>
+        <div class="g-legend"><span><i class="g-key g-key--raw"></i>What the detectors show</span><span><i class="g-key g-key--model"></i>Corrected estimate, with 90% range</span></div>
+        <div class="g-multi g-multi--3" id="g-rich"></div>
+      </section>
+
+      <div class="g-col">
+        <section class="card card--white" aria-labelledby="h-list">
+          <div class="card__head"><h2 id="h-list">Site by site</h2>
+            <div class="g-filters"><label><span class="visually-hidden">Finding</span><select class="select" id="g-verdict"></select></label></div></div>
+          <p class="g-note" id="g-vnote"></p>
+          <div class="g-scroll"><table class="tbl" id="g-pairs"></table></div>
+          <div class="tbl-foot"><span id="g-count"></span><button class="btn btn--sm" type="button" id="g-more">Show all</button></div>
+        </section>
+        <section class="card card--green" aria-labelledby="h-plan">
+          <h2 id="h-plan">Where to send the field team</h2>
+          <p class="g-note" id="g-plannote"></p>
+          <div class="g-scroll g-inset"><table class="tbl" id="g-plan"></table></div>
+        </section>
+      </div>
+      <div class="g-col">
+        <section class="card card--white" id="site" aria-labelledby="h-site">
+          <div class="card__head"><h2 id="h-site">Chance each species is present</h2>
+            <label><span class="visually-hidden">Site</span><select class="select" id="g-site"></select></label></div>
+          <p class="g-note" id="g-sitenote"></p>
+          <div class="g-scroll"><table class="g-heat" id="g-heat"></table></div>
+        </section>
+        <section class="card card--white" aria-labelledby="h-prio">
+          <h2 id="h-prio">Regions to investigate first</h2>
+          <div id="g-regions"></div>
+        </section>
+        <section class="card card--white" aria-labelledby="h-trust">
+          <h2 id="h-trust">How far to trust this</h2>
+          <p class="g-note" id="g-trustnote"></p>
+          <div class="g-scroll"><table class="tbl" id="g-trust"></table></div>
+          <div id="g-limits"></div>
+        </section>
+        <section class="card card--white" aria-labelledby="h-data">
+          <h2 id="h-data">Repairs and downloads</h2>
+          <p class="g-note" id="g-datanote"></p>
+          <details><summary>See every repair</summary><div class="g-scroll"><table class="tbl" id="g-repairs"></table></div></details>
+          <ul class="g-files" id="g-files"></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="g-tip" id="g-tip" role="status" hidden></div>
+<script src="js/data.js"></script>
+<script src="js/ghost-data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/uploads.js"></script>
+<script src="js/ghost.js"></script>
+</body>
+</html>
