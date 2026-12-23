@@ -42,6 +42,8 @@ class LocalId(unittest.TestCase):
 
     def test_animal_groups_and_local_list(self):
         self.assertEqual(animal_group('Pavo cristatus', 'Indian Peafowl'), 'aves')
+        for name in NILGIRI_MAMMALS:      # includes the tahr, which SpeciesNet's taxonomy lacks
+            self.assertEqual(animal_group(name), 'mammalia', name)
         self.assertIn('nilgiritragus hylocrius', NILGIRI_MAMMALS)
         self.assertNotIn('pseudois nayaur', NILGIRI_MAMMALS)      # blue sheep: Himalaya only
 

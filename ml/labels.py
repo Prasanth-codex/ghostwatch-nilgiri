@@ -105,7 +105,8 @@ _INSECT = re.compile(r'cricket|katydid|conehead|\btrig\b|grasshopper|cicada|bush
 
 def animal_group(scientific, common=''):
     """'aves', 'mammalia', 'amphibia'... used to tell "one animal, two names" from "two different animals".
-    From SpeciesNet's own taxonomy; BirdNET's few frogs and insects are recognised by name, the rest are birds."""
+    From SpeciesNet's own taxonomy; BirdNET's few frogs and insects are recognised by name, local mammals
+    it lacks (the Nilgiri tahr) come from NILGIRI_MAMMALS, the rest are birds."""
     global _GROUPS
     if _GROUPS is None:
         from pathlib import Path
@@ -123,6 +124,8 @@ def animal_group(scientific, common=''):
         return _GROUPS[first]
     if first in set(_GROUPS.values()):
         return first
+    if first in {m.split()[0] for m in NILGIRI_MAMMALS}:     # SpeciesNet has no entry for the Nilgiri tahr's genus
+        return 'mammalia'
     if _FROG.search(common or ''):
         return 'amphibia'
     if _INSECT.search(common or '') or (common or '').lower() == scientific.lower():
