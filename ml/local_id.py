@@ -93,6 +93,27 @@ def sound_features(conf, area, windows):
     return [float(logit(conf)), float(np.log(max(area if area is not None else .1, .01))), float(np.log1p(min(windows, 10)))]
 
 
+def sound_doubt(rival, nearest, cut):
+    """Reasons a confident BirdNET name still needs a person. -> list of 'several', 'novel'
+    rival: best score of any other species in the clip. nearest: similarity to the closest confirmed local recording."""
+    return (['several'] if rival >= SOUND_FROM else []) + (['novel'] if nearest is not None and nearest < cut else [])
+
+
+class Heard:
+    """Confirmed local recordings. A sound unlike all of them is new to us, whatever name BirdNET gives it.
+    `cut`: 95% of correctly named recordings are at least this close to one made by somebody else."""
+
+    def __init__(self, X, who, trusted):
+        self.space = Space(X)
+        self.X = self.space(X)
+        S = self.X @ self.X.T
+        S[who[:, None] == who[None]] = -1
+        self.cut = float(np.quantile(S.max(axis=1)[trusted], .05))
+
+    def nearest(self, x):
+        return float((self.X @ self.space(x).reshape(-1)).max())
+
+
 class Calibrated:
     def __init__(self, F, right):
         from sklearn.linear_model import LogisticRegression

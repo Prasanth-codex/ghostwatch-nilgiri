@@ -99,7 +99,7 @@
     } else if (f) {
       const p = find(f.partner), what = p.kind === 'image' ? 'photo' : 'recording';
       out.push(f.gap === null ? `A ${what} from this site (${p.name}) shows the same species. The files don’t both carry a time, so the confidence was not raised.`
-        : `A ${what} from this site (${p.name}), ${gapText(f.gap)} apart, shows the same species. Together: ${f.conf.toFixed(2)}, against ${r.result.top.confidence.toFixed(2)} alone.`);
+        : `A ${what} from this site (${p.name}), ${gapText(f.gap)} apart, shows the same species. Together: ${f.conf.toFixed(2)}, against ${r.result.top.confidence.toFixed(2)} alone.${f.status === 'ambiguous' && statusOf(r) === 'ambiguous' && statusOf(p) === 'ambiguous' ? ' Neither was sure by itself, so a person should still check.' : ''}`);
     }
     if (!f && t && !OTHER[x.status]) out.push(r.kind === 'audio' ? 'No matching photo from this site, so this rests on sound and location.' : 'No matching recording from this site, so this rests on the photo and location.');
     if (r.review) out.push(`A reviewer marked this as ${C.STATUS[r.review].toLowerCase()}; the model said ${(OTHER[x.status] || C.STATUS[x.status]).toLowerCase()}.`);

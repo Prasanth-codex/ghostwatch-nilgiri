@@ -2,7 +2,8 @@
 
    Agreement. Two independent sources that name the same species are both wrong only if each is wrong:
    1 - (1 - a)(1 - b). Confidence rises only when both files carry their own time and lie within a day of
-   each other; without times the agreement is shown but changes nothing.
+   each other; without times the agreement is shown but changes nothing. Two unsure sources stay unsure: the result is
+   'known' only if one of them was known by itself, otherwise a person still checks the pair.
 
    Conflict. Within 30 minutes at one site, a sound and a photo that name two different animals *of the same kind*
    (two birds, two mammals) may be one animal named twice. A bird calling while a deer walks past is not a conflict.
@@ -29,7 +30,7 @@
         .sort((a, b) => (a.gap === null) - (b.gap === null) || a.gap - b.gap || b.g.conf - a.g.conf)[0];
       if (!near || (within && !(near.gap !== null && near.gap <= within))) continue;
       const timed = near.gap !== null, conf = timed ? Math.max(f.conf, Math.min(MAX, 1 - (1 - f.conf) * (1 - near.g.conf))) : f.conf;
-      const lift = timed && f.status === 'ambiguous' && conf >= KNOWN_AT && !f.reviewed && !f.outOfArea && !near.g.outOfArea;
+      const lift = timed && f.status === 'ambiguous' && near.g.status === 'known' && conf >= KNOWN_AT && !f.reviewed && !f.outOfArea && !near.g.outOfArea;
       out[f.id] = { partner: near.g.id, conf, status: lift ? 'known' : f.status, gap: near.gap };
     } };
     agree(MOMENT);      // the same half hour first: a match hours away must not hide a contradiction minutes away

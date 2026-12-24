@@ -7,7 +7,12 @@ const photo = { id: 'p', kind: 'image', site: 's1', sci: 'pavo cristatus', conf:
 
 test('a sound and a photo that agree become one stronger identification', () => {
   const r = fuseSources([audio, photo]);
-  assert.ok(Math.abs(r.a.conf - 0.8) < 1e-9); assert.equal(r.a.status, 'known'); assert.equal(r.a.partner, 'p'); assert.equal(r.p.partner, 'a');
+  assert.ok(Math.abs(r.a.conf - 0.8) < 1e-9); assert.equal(r.a.partner, 'p'); assert.equal(r.p.partner, 'a');
+});
+test('two unsure sources stay with a person, one sure source settles it', () => {
+  const r = fuseSources([audio, photo]);
+  assert.equal(r.a.status, 'ambiguous'); assert.equal(r.p.status, 'ambiguous');
+  assert.equal(fuseSources([audio, { ...photo, conf: 0.9, status: 'known' }]).a.status, 'known');
 });
 test('nothing is combined across sites, species, days or the same kind of file', () => {
   for (const change of [{ site: 's2' }, { sci: 'Axis axis' }, { at: T + 2 * 86400000 }, { kind: 'audio' }, { sci: 'Pavo' }, { status: 'noise' }, { status: 'unknown' }]) assert.deepEqual(fuseSources([audio, { ...photo, ...change }]), {});

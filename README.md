@@ -73,15 +73,16 @@ Implemented in [`ml/`](ml/).
 | Noise and non-animal handling | Blank, human, vehicle and noise outcomes kept as their own labels, never forced into a species | [`ml/labels.py`](ml/labels.py), `NON_ANIMAL` |
 | Name harmonisation | Scientific names, common names, old synonyms (e.g. *Trochalopteron* → *Montecincla*) and dashboard IDs all map to one key | [`ml/labels.py`](ml/labels.py), `CANOPY_SPECIES`, `best_key` |
 | Nilgiri corrections | Adds back endemics BirdNET's location filter drops; reads BirdNET's Palani laughingthrush as the Nilgiri laughingthrush | [`ml/labels.py`](ml/labels.py), `ALWAYS_ALLOW`, `BIRDNET_PROXIES` |
-| Species not expected here | A confident match to a species outside the site's list is shown as **ambiguous, not expected here**, never as known | [`ml/engine.py`](ml/engine.py), `analyze` |
+| Species not expected here | A confident match to a species outside the site's list is shown as **ambiguous, not expected here**, never as known. If the photo model, asked without its country filter, is sure of a foreign animal, the local name is not accepted either | [`ml/engine.py`](ml/engine.py), `analyze` |
 | Is there a call at all? | Measures how far the loudest moment rises above the clip's own background, so static that BirdNET "recognises" is filtered as noise | [`ml/evidence.py`](ml/evidence.py), `contrast_db`, `is_tonal` |
 | Self-supervised photo fingerprints | DINOv2 ViT-S/14, learned from unlabelled images, describes each detected animal. It drives grouping and the local species library | [`ml/ssl_embed.py`](ml/ssl_embed.py) |
 | Sound fingerprints | BirdNET embedding, with what all recordings share removed (learned from recordings without using their labels). Self-supervised BirdAVES was tested and told species apart less well, so it is not used | [`ml/evidence.py`](ml/evidence.py), [`ml/local_id.py`](ml/local_id.py), `Space` |
+| Is a named sound really that species? | A confident name goes to a person when another species is clearly heard in the same clip, or when the sound is unlike every confirmed local recording | [`ml/local_id.py`](ml/local_id.py), `sound_doubt`, `Heard` |
 | Local species library | 18 Nilgiri species learned from about 12 example photos each, including the Nilgiri tahr and Nilgiri langur. Weighed against SpeciesNet's answer; similar relatives need both to agree | [`ml/local_id.py`](ml/local_id.py), [`ml/engine.py`](ml/engine.py), `name_photo` |
 | Measured confidence | Scores are turned into "how often is an answer like this right?", fitted on labelled files. Weak BirdNET scores are left as they are | [`ml/calibrate.py`](ml/calibrate.py) |
 | Overlapping calls, several animals | Other species in the same 3 seconds are listed and drawn; animals in a photo are counted | [`ml/engine.py`](ml/engine.py), `others` |
 | Poor files | Blurred, very dark, cut-off or tiny animals and weak recordings are flagged, and count for less when sources disagree | [`ml/evidence.py`](ml/evidence.py), `image_quality`, `audio_quality` |
-| Sound and photo together | Agreement raises confidence. In a conflict the clearly stronger source decides at lower confidence, otherwise no name is accepted and a person is asked. A missing source is stated | [`js/fuse.js`](js/fuse.js) |
+| Sound and photo together | Agreement raises confidence, but two unsure sources still go to a person. In a conflict the clearly stronger source decides at lower confidence, otherwise no name is accepted and a person is asked. A missing source is stated | [`js/fuse.js`](js/fuse.js) |
 | Grouping unknowns | Average-linkage clustering on cosine distance. The number of groups is not fixed, and a file unlike the others stays on its own | [`ml/cluster.py`](ml/cluster.py) |
 | Scoring | File-level precision / recall / F1, per species, confidence cut-off sweep, top-1 accuracy, confusion list | [`ml/evaluate.py`](ml/evaluate.py) |
 
@@ -96,7 +97,7 @@ Two parts of the platform make predictions, and they have been tested to differe
 | Part | Tested on | Result |
 |---|---|---|
 | **Change analysis** (is a species really gone?) | The organisers' 60 labelled sites, whole sites held out | Presence accuracy **90.4%**, against 74.3% for raw detections ([details](#bonus-mission-the-ghost-population)) |
-| **Photo identification** | 227 iNaturalist photos, 18 Nilgiri species, 150 photographers | Right species **92%**, against 33% for SpeciesNet alone |
+| **Photo identification** | 227 iNaturalist photos, 18 Nilgiri species, 150 photographers | Right species **83%**, against 33% for SpeciesNet alone |
 | **Sound identification** | 209 iNaturalist recordings, 23 species, 58 recordists | Right species **73%** (BirdNET) |
 
 ### Species identification, measured
@@ -105,15 +106,17 @@ All test files come from South India, have names agreed by the iNaturalist commu
 
 | Check | Photos, SpeciesNet alone | Photos, GhostWatch AI | Sounds, BirdNET alone | Sounds, GhostWatch AI |
 |---|---|---|---|---|
-| Best guess is the right species | 33% | **92%** | 73% | 73% |
-| Marked known, and right | 75 of 87 | **130 of 131** | 98 of 112 | 98 of 112 |
+| Best guess is the right species | 33% | **83%** | 73% | 73% |
+| Marked known, and right | 75 of 87 | **126 of 127** | 98 of 112 | **80 of 83** |
 | Unfamiliar frogs and lizards wrongly marked known | 3 of 35 | **0 of 35** | 0 of 12 | 0 of 12 |
-| Library species hidden during training, wrongly marked known | – | **1 of 227** | – | not tested |
+| True species hidden from the model, another name marked known | – | **4 of 227** | 17 of 209 | **10 of 209** |
 | Grouped files that belong with their group | 100% | 92% | 94% | 89% |
 | Files that found a group | 45% | **94%** | 30% | **72%** |
 
+- Photos are scored through the same code that answers uploads. The local library alone puts the right species first 92% of the time; in the full pipeline some of those answers are held back as "animal" or a family name, because the evidence is too weak. Only 8 of 227 photos got a wrong species name.
+- A sound is marked known only if no other species is clearly heard in the clip and it resembles a confirmed local recording. This raised correct "known" sounds from 88% to 96%, and sends 18 correct ones to a person. The test recordings all come from the 23 species in that collection, so species outside it will go to a person more often.
 - The photo gain is large because SpeciesNet has no class for several local species or stops at the family. For sound, naming accuracy is BirdNET's own; the gain is in grouping. Grouping finds far more matches at slightly lower purity.
-- Confidence: photo answers given about 96% were right 99% of the time, sounds given about 90% were right 85% of the time. The full table is on the **Explore** page.
+- Confidence: photo answers given about 97% were right 97% of the time, sounds given about 90% were right 85% of the time. The full table is on the **Explore** page.
 - These are clear files chosen by people. Real camera traps and recorders will do worse. The test holds few unfamiliar sounds (12, all frogs).
 - Re-create it with `ml/fetch_testset.py`, `ml/benchmark.py` and `ml/calibrate.py`. The files themselves are not in this repository.
 
@@ -137,7 +140,7 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
 - **Grouping cut-offs:** chosen on half of the test species and checked on the other half, 12 times over ([`ml/calibrate.py`](ml/calibrate.py)).
-- **Automated tests:** 62 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 15 ([`js/tests/`](js/tests/)) for combined evidence, the planner and field advice, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+- **Automated tests:** 65 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 16 ([`js/tests/`](js/tests/)) for combined evidence, the planner and field advice, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
 
 ## Bonus mission: The Ghost Population
 
@@ -217,7 +220,7 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 | Taxonomist | All of the above, plus confirm cluster names |
 | Coordinator (set in SQL) | Same as taxonomist, for whoever runs the station |
 
-- Sensitive species are marked by `species.sensitive`, and the database hides those observations from student accounts. People choose their own role at sign-up, so a real deployment should verify roles before holding real locations. This season is invented sample data.
+- Sensitive species are marked by `species.sensitive`. The database hides those observations from student accounts, together with their photos, recordings, notes, votes, history, queue entries and stored files. A database set up before 24 December 2026 needs [`supabase/fix-sensitive-access.sql`](supabase/fix-sensitive-access.sql) run once. People choose their own role at sign-up, so a real deployment should verify roles before holding real locations. This season is invented sample data.
 - New accounts work straight away, so the platform can be tried without waiting for anyone. Nobody can change their own role afterwards, and each person can edit only the specific columns their role needs.
 - Only the public (publishable) key is in the front end. The `service_role` key is never shipped ([SETUP.md](SETUP.md)).
 - The record keeps the model's original verdict alongside the human-reviewed verdict, so model errors stay auditable.
@@ -226,20 +229,21 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 
 | Criterion | Evidence |
 |---|---|
-| **Multimodal fusion, and coping when a source is missing** | Sound, photo and location are weighed together; conflicts are resolved or sent to a person; a missing source is stated and the file keeps its own result ([`js/fuse.js`](js/fuse.js), 10 tests) |
-| **Open-set novelty and unsupervised pattern discovery** | Self-supervised fingerprints and clustering with no fixed number of groups. 0 of 35 unfamiliar photos and 0 of 12 unfamiliar sounds were accepted as known ([section 4](#4-evaluation-and-results)) |
+| **Multimodal fusion, and coping when a source is missing** | Sound, photo and location are weighed together; conflicts are resolved or sent to a person; a missing source is stated and the file keeps its own result ([`js/fuse.js`](js/fuse.js), 11 tests) |
+| **Open-set novelty and unsupervised pattern discovery** | Self-supervised fingerprints and clustering with no fixed number of groups. 0 of 35 unfamiliar photos (frogs, lizards) and 0 of 12 unfamiliar sounds (all frogs) were accepted as known ([section 4](#4-evaluation-and-results)) |
 | **Ecological plausibility and explainable evidence** | Site and season location model for birds, a Nilgiri list for mammals, GBIF records nearby, habitat links, and a plain-language reason with every result |
 | **Dashboard clarity and live execution** | Live site with spectrograms, photos with boxes, cluster map, ranked queue and measured accuracy. Uploads run the real models |
-| **Known, unfamiliar and noise kept apart** | Four statuses; unknowns are never forced into a species; static, empty frames, people and vehicles are filtered |
+| **Known, unfamiliar and noise kept apart** | Four statuses; weak matches are never forced into a species; static, empty frames, people and vehicles are filtered |
 | **Second phase** | The Ghost Population mission: 90.4% presence accuracy on held-out sites, against 74.3% for raw detections |
 
 ## 8. Limitations
 
 - **Species identification is tested on public files, not field data:** iNaturalist photos and recordings are clearer than camera traps and field recorders. The local photo library covers 18 species.
+- **Unfamiliar birds can still be misnamed:** a bird that sounds like a local one can pass both sound checks. With each bird's true species hidden, another name was accepted for 10 of 209 recordings (17 before the checks). No recordings of truly unfamiliar birds have been tested.
 - **Frogs:** BirdNET does not cover Western Ghats frogs such as the Nilgiri bush frog (*Raorchestes tinniens*), so the pipeline will not report them. In the dashboard, unidentified frog calls are shown as unknown clusters for human review (sample season).
 - **Nilgiri endemics missing from BirdNET 2.4:** it has no class for the Nilgiri laughingthrush, Nilgiri pipit or Nilgiri wood pigeon.
   - Laughingthrush: BirdNET's Palani laughingthrush (*Montecincla fairbanki*) is read as the Nilgiri laughingthrush, because it is the only *Montecincla* in the Nilgiris ([`ml/labels.py`](ml/labels.py), `BIRDNET_PROXIES`).
-  - Nilgiri pipit: likely to be reported as Paddyfield pipit.
+  - Nilgiri pipit: BirdNET is likely to call it a Paddyfield pipit. The library has no recording of either, so the call should be sent to a person as unlike any confirmed recording; this has not been tested on real pipit calls.
   - Wood pigeon: no stand-in.
 - **Location filter under-predicts endemics:** BirdNET's own species list for Ooty leaves out the Nilgiri flycatcher and the sholakilis, so the pipeline adds them back (`ALWAYS_ALLOW`).
 - **Combining sound and photo is a simple rule:** it assumes the two sources make mistakes independently, and neither agreement nor the conflict rule has been measured on real paired field data. The combined scores in the sample season are illustrative.

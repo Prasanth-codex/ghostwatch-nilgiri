@@ -1,8 +1,7 @@
 .claude
 scripts
 SETUP.md
-supabase/schema.sql
-supabase/setup.sql
+supabase
 
 ml
 server
@@ -16,3 +15,6 @@ ghost/requirements.txt
 js/tests
 
 adaption
+
+# Research report and papers: for the submission, not the site
+research

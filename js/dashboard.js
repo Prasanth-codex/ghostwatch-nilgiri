@@ -259,7 +259,7 @@ Canopy.ready.then(function () {
       ${row('Best guess is the right species', pc(p.top1.before), pc(p.top1.after), pc(s.top1), pc(s.top1))}
       ${row('Marked “known”, and right', of(p.known.before), of(p.known.after), of(s.known.before), of(s.known.after))}
       ${row('Unfamiliar species wrongly marked “known”', `${p.unfamiliar.accepted_before} of ${p.unfamiliar.n}`, `${p.unfamiliar.accepted} of ${p.unfamiliar.n}`, `${s.unfamiliar.accepted_before} of ${s.unfamiliar.n}`, `${s.unfamiliar.accepted} of ${s.unfamiliar.n}`)}
-      ${row('Local species hidden from the model, wrongly marked “known”', '–', `${p.hidden.accepted} of ${p.hidden.n}`, '–', 'not tested')}
+      ${row('Local species hidden from the model, wrongly marked “known”', '–', `${p.hidden.accepted} of ${p.hidden.n}`, `${s.hidden.accepted_before} of ${s.hidden.n}`, `${s.hidden.accepted} of ${s.hidden.n}`)}
       ${row('Grouped files that belong with their group', pc(p.groups.before.purity), pc(p.groups.after.purity), pc(s.groups.before.purity), pc(s.groups.after.purity))}
       ${row('Files that found a group', pc(p.groups.before.grouped), pc(p.groups.after.grouped), pc(s.groups.before.grouped), pc(s.groups.after.grouped))}
       </tbody></table><p class="acc__note">${p.species} photo species and ${s.species} sound species from South India. These are clear pictures and recordings chosen by people, so real camera traps and recorders will do worse. Photo confidence below 70% is cautious on purpose, to keep unknown animals from being named.</p></div>

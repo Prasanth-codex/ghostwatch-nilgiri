@@ -11,7 +11,7 @@ drop table if exists public.uploads, public.status_changes, public.notes, public
   public.queue_items, public.cluster_names, public.observations, public.clusters, public.frames,
   public.recordings, public.species, public.season_stats, public.profiles, public.sites cascade;
 drop type if exists public.obs_status, public.review_status, public.user_role, public.obs_source cascade;
-drop function if exists public.handle_new_user, public.my_role, public.is_approved, public.can_review, public.is_coordinator, public.log_status_change, public.guard_observation_update, public.guard_profile_update cascade;
+drop function if exists public.handle_new_user, public.my_role, public.is_approved, public.can_review, public.is_coordinator, public.hidden_observation, public.hidden_frame, public.hidden_recording, public.log_status_change, public.guard_observation_update, public.guard_profile_update cascade;
 
 -- ---------- enums ----------
 create type public.user_role as enum ('field', 'taxonomist', 'forest', 'student', 'coordinator');
@@ -223,6 +223,31 @@ create or replace function public.is_coordinator() returns boolean
 language sql stable security definer set search_path = public as
 $$ select coalesce((select approved and role = 'coordinator' from public.profiles where id = auth.uid()), false) $$;
 
+-- [sensitive-access:functions]
+-- Is this record about a sensitive species (e.g. leopard), and is the caller someone who may not see where it is?
+-- Everything that points at such an observation is hidden with it: its photo, recording, notes, queue entry and files.
+-- Security definer: under the caller's own rights the observation is invisible, so the check would find nothing to hide.
+create or replace function public.hidden_observation(obs text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select not public.can_review() and exists (
+     select 1 from public.observations o join public.species s on s.id = o.species_id where o.id = obs and s.sensitive) $$;
+
+-- A photo is also hidden by its own label, in case it has no observation yet.
+create or replace function public.hidden_frame(frame text, label text) returns boolean
+language sql stable security definer set search_path = public as
+$$ select not public.can_review() and (
+     exists (select 1 from public.observations o join public.species s on s.id = o.species_id where o.frame_id = frame and s.sensitive)
+     or exists (select 1 from public.species s where s.sensitive and (strpos(lower(label), lower(s.common)) > 0 or strpos(lower(label), lower(s.sci)) > 0))) $$;
+
+-- A recording is also hidden by the calls marked in it.
+create or replace function public.hidden_recording(rec text, events jsonb) returns boolean
+language sql stable security definer set search_path = public as
+$$ select not public.can_review() and (
+     exists (select 1 from public.observations o join public.species s on s.id = o.species_id where o.recording_id = rec and s.sensitive)
+     or exists (select 1 from public.species s where s.sensitive
+                and (strpos(lower(events::text), lower(s.common)) > 0 or strpos(events::text, '"' || s.id || '"') > 0))) $$;
+-- [/sensitive-access:functions]
+
 -- New auth user → profile, from the sign-up form's metadata.
 -- 'coordinator' can never be self-assigned.
 create or replace function public.handle_new_user() returns trigger
@@ -320,20 +345,21 @@ alter table public.season_stats     enable row level security;
 -- read access for any signed-in user
 create policy "read" on public.sites          for select to authenticated using (true);
 create policy "read" on public.species        for select to authenticated using (true);
-create policy "read" on public.recordings     for select to authenticated using (true);
-create policy "read" on public.frames         for select to authenticated using (true);
 create policy "read" on public.clusters       for select to authenticated using (true);
-create policy "read" on public.queue_items    for select to authenticated using (true);
 create policy "read" on public.cluster_names  for select to authenticated using (true);
-create policy "read" on public.notes          for select to authenticated using (true);
-create policy "read" on public.status_changes for select to authenticated using (true);
-create policy "read" on public.range_flag_votes for select to authenticated using (true);
 create policy "read" on public.season_stats   for select to authenticated using (true);
 
 -- Sensitive species (e.g. leopard) are hidden from students and from read-only accounts.
 create policy "read" on public.observations for select to authenticated
   using (public.can_review()
          or not exists (select 1 from public.species s where s.id = species_id and s.sensitive));
+-- ... and so is everything that would give the place away
+create policy "read" on public.recordings       for select to authenticated using (not public.hidden_recording(id, events));
+create policy "read" on public.frames           for select to authenticated using (not public.hidden_frame(id, label));
+create policy "read" on public.queue_items      for select to authenticated using (not public.hidden_observation(id));
+create policy "read" on public.notes            for select to authenticated using (not public.hidden_observation(observation_id));
+create policy "read" on public.status_changes   for select to authenticated using (not public.hidden_observation(observation_id));
+create policy "read" on public.range_flag_votes for select to authenticated using (not public.hidden_observation(observation_id));
 
 -- profiles: see colleagues' names; edit only yourself (guard trigger blocks role/approval)
 create policy "read" on public.profiles for select to authenticated using (true);
@@ -358,7 +384,7 @@ create policy "confirm" on public.cluster_names for update to authenticated
 
 -- notes: any approved user, students included; edit/delete your own
 create policy "write own" on public.notes for insert to authenticated
-  with check (public.is_approved() and author_id = auth.uid());
+  with check (public.is_approved() and author_id = auth.uid() and not public.hidden_observation(observation_id));
 create policy "edit own" on public.notes for update to authenticated
   using (author_id = auth.uid()) with check (author_id = auth.uid());
 create policy "delete own" on public.notes for delete to authenticated using (author_id = auth.uid());
@@ -394,8 +420,10 @@ grant update (observation_id, voter_id, verdict) on public.range_flag_votes to a
 grant insert on public.cluster_names, public.notes, public.range_flag_votes, public.uploads to authenticated;
 grant delete on public.notes to authenticated;
 revoke execute on function public.handle_new_user(), public.log_status_change(), public.guard_observation_update(),
-  public.guard_profile_update(), public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() from public, anon, authenticated;
-grant execute on function public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator() to authenticated;
+  public.guard_profile_update(), public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator(),
+  public.hidden_observation(text), public.hidden_frame(text, text), public.hidden_recording(text, jsonb) from public, anon, authenticated;
+grant execute on function public.my_role(), public.is_approved(), public.can_review(), public.is_coordinator(),
+  public.hidden_observation(text), public.hidden_frame(text, text), public.hidden_recording(text, jsonb) to authenticated;
 
 -- =============================================================================
 -- Storage: private buckets for raw audio and camera-trap images
@@ -409,6 +437,9 @@ on conflict (id) do update set public = excluded.public, file_size_limit = exclu
 drop policy if exists "canopy read media" on storage.objects;
 drop policy if exists "canopy upload media" on storage.objects;
 create policy "canopy read media" on storage.objects for select to authenticated
-  using (bucket_id in ('recordings', 'frames'));
+  using ((bucket_id in ('recordings', 'frames') and public.can_review())
+         -- other accounts: only files behind a photo or recording they can see (the policies above apply inside these checks)
+         or (bucket_id = 'frames' and exists (select 1 from public.frames f where f.image_path = name))
+         or (bucket_id = 'recordings' and exists (select 1 from public.recordings r where r.audio_path = name)));
 create policy "canopy upload media" on storage.objects for insert to authenticated
   with check (bucket_id in ('recordings', 'frames') and public.can_review());

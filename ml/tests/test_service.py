@@ -88,6 +88,22 @@ class External(unittest.TestCase):
                 self.assertIn(expect, msg)
 
 
+class SoundDoubt(unittest.TestCase):
+    def test_reasons_to_ask_a_person(self):
+        from local_id import sound_doubt
+        self.assertEqual(sound_doubt(0.1, 0.5, 0.2), [])
+        self.assertEqual(sound_doubt(0.6, 0.5, 0.2), ['several'])
+        self.assertEqual(sound_doubt(0.6, 0.1, 0.2), ['several', 'novel'])
+
+    def test_a_sound_unlike_all_confirmed_ones_is_new(self):
+        from local_id import Heard, sound_doubt
+        rng = np.random.default_rng(1)
+        kinds = np.repeat(rng.normal(size=(4, 32)), 6, axis=0)
+        h = Heard(kinds + rng.normal(scale=.2, size=kinds.shape), np.arange(24) % 6, np.ones(24, bool))
+        self.assertEqual(sound_doubt(0, h.nearest(kinds[0]), h.cut), [])
+        self.assertEqual(sound_doubt(0, h.nearest(rng.normal(size=32)), h.cut), ['novel'])
+
+
 class Service(unittest.TestCase):
     """The HTTP layer, with the models stubbed so these run in a second."""
 
@@ -204,7 +220,19 @@ class EngineWithModels(unittest.TestCase):
         if self.e.local:
             self.assertLessEqual(r['top']['confidence'], .5)
             r = self.e.analyze(SAMPLES / 'images' / 'african_elephants.jpg', 11.29, 76.59)
-            self.assertTrue(r['top']['measured'])
+            self.assertEqual((r['status'], r['unfamiliar'], r['top']['measured']), ('ambiguous', True, False))   # an African elephant is not a known Asian one
+            self.assertLessEqual(r['top']['confidence'], .5)
+
+    @unittest.skipUnless((SAMPLES / 'demo' / '2_nilgiri_tahr.jpg').is_file(), 'demo photo missing')
+    def test_photo_stored_sideways_gets_the_same_answer(self):
+        from PIL import Image, ImageOps
+        with Image.open(SAMPLES / 'demo' / '2_nilgiri_tahr.jpg') as im:
+            im = ImageOps.exif_transpose(im).convert('RGB')
+        tmp, exif = Path(tempfile.mkdtemp()) / 'phone.jpg', Image.Exif()
+        exif[274] = 6
+        im.transpose(Image.ROTATE_90).save(tmp, exif=exif, quality=95)
+        a, b = self.e.analyze(SAMPLES / 'demo' / '2_nilgiri_tahr.jpg'), self.e.analyze(tmp)
+        self.assertEqual((b['status'], b['top']['key']), (a['status'], a['top']['key']))
 
     def test_blank_person_vehicle(self):
         for f, status in [('blank.jpg', 'blank'), ('human.jpg', 'human'), ('vehicle.jpg', 'vehicle')]:

@@ -97,6 +97,18 @@
     } finally { clearTimeout(t); }
   };
 
+  // The tunnel gets a new address each time the service restarts, so a page opened before that holds a dead one.
+  // Read the address the site uses now. -> true if it changed
+  const refreshAddress = async () => {
+    if (LOCAL) return false;
+    try {
+      const r = await fetch(`js/config.js?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      const m = r.ok && (await r.text()).match(/^\s*analysisUrl:\s*'(https:[^']+)'/m), url = m && m[1].replace(/\/+$/, '');
+      if (!url || url === C.analysisUrl) return false;
+      C.analysisUrl = url; return true;
+    } catch (e) { return false; }
+  };
+
   // The service may be loading its models (wait up to ~2 minutes) or simply be offline: it runs on
   // a laptop behind a tunnel, so a dead tunnel answers 404/502/530 or not at all. Give up on that quickly.
   const serviceReady = async (onWait) => {
@@ -106,6 +118,7 @@
       try { h = await fetchJSON(`${C.analysisUrl}/health`, {}, 15000); } catch (e) { h = null; }
       if (h && h.ready) return true;
       if (h && h.error) throw new Error(`the models failed to load (${h.error})`);
+      if (!h && await refreshAddress()) { down = 0; continue; }
       down = h && h.ok ? 0 : down + 1;   // h.ok without ready: up and still loading models
       if (down >= 3) throw new Error('the analysis service is offline right now. It runs on the team\'s laptop during demos; please try again later');
       onWait(i); await new Promise((res) => setTimeout(res, 3000));
@@ -140,11 +153,12 @@
     const status = OTHER[r.status] ? 'noise' : r.status;
     const label = OTHER[r.status] || C.STATUS[status];
     const sci = t.scientific && t.scientific.toLowerCase() !== (t.common || '').toLowerCase() ? `<i>${C.esc(t.scientific)}</i>` : '';
-    const alts = (r.candidates || []).slice(1, 4).map((c) => `${C.esc(c.common)} ${c.confidence.toFixed(2)}`).join(' · ');
+    const unsure = r.status === 'unknown';      // a guess too weak to use must not look like the answer
+    const alts = (r.candidates || []).slice(unsure ? 0 : 1, 4).map((c) => `${C.esc(c.common)} ${c.confidence.toFixed(2)}`).join(' · ');
     return `<div class="upres__head"><span class="tag tag--${status}"><i></i>${label}</span>
-        <b>${C.esc(t.common)}</b>${sci}<span class="mono">${t.confidence.toFixed(2)}</span></div>
+        ${unsure ? `<b>${r.kind === 'audio' ? 'Unidentified sound' : 'Unidentified animal'}</b>` : `<b>${C.esc(t.common)}</b>${sci}<span class="mono">${t.confidence.toFixed(2)}</span>`}</div>
       <div class="upres__meta mono">${r.kind === 'audio' ? `${(r.detections || []).length} detection${(r.detections || []).length === 1 ? '' : 's'}` : `${(r.detections || []).length} box${(r.detections || []).length === 1 ? '' : 'es'}`} · ${r.source === 'wider-search' ? 'wider search' : r.kind === 'audio' ? 'BirdNET · Nilgiri species list' : 'SpeciesNet + local examples'} · ${r.seconds}s</div>
-      ${alts ? `<div class="upres__meta">Also possible: ${alts}</div>` : ''}
+      ${alts ? `<div class="upres__meta">${unsure ? 'Closest guesses, too weak to use' : 'Also possible'}: ${alts}</div>` : ''}
       ${((r.others || {}).species || []).length ? `<div class="upres__meta">Also in this clip: ${r.others.species.slice(0, 4).map((s) => `${C.esc(s.common)} ${s.confidence.toFixed(2)}${s.overlaps ? ' (overlapping)' : ''}`).join(' · ')}</div>` : ''}
       ${(r.others || {}).animals ? `<div class="upres__meta">${r.others.animals} animals in this photo</div>` : ''}
       ${((r.evidence || {}).quality || []).length ? `<div class="upres__note upres__note--warn">File quality: ${C.esc(r.evidence.quality.join(', '))}</div>` : ''}
@@ -214,7 +228,7 @@
                 catch (err) { say(i, 'analysed, but this browser could not keep the result', true); }
               }
               const box = row(i).querySelector('.upres'); box.innerHTML = resultHTML(r);
-              if (r.top && r.top.scientific && !OTHER[r.status]) {   // internet look-up afterwards, without blocking the next file
+              if (r.top && r.top.scientific && r.status !== 'unknown' && !OTHER[r.status]) {   // internet look-up afterwards, without blocking the next file
                 const ext = box.querySelector('.upres__ext'); ext.innerHTML = '<div class="upres__meta">Checking GBIF and Wikipedia…</div>';
                 fetchJSON(`${C.analysisUrl}/lookup?${new URLSearchParams({ name: r.top.scientific, lat: s.lat, lon: s.lon })}`, {}, 30000)
                   .then((x) => { ext.innerHTML = extHTML(x); return upId && C.uploads.setExternal(upId, x); })

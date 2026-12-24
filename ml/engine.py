@@ -318,12 +318,11 @@ class Engine:
                 # what SpeciesNet would say with no country filter: a visitor from elsewhere must not pass as a local animal
                 free = max(((v[0], v[1], v[2] or v[1]) for k, v in wide.items() if k not in NON_ANIMAL and ' ' in (v[1] or '')), default=None)
                 if named['by'] == 'library' and free and free[0] >= KNOWN_AT and free[1].lower() != named['scientific'].lower() and free[1].lower() not in NILGIRI_MAMMALS:
-                    elsewhere = free
-                    if not named['sure']:       # strong evidence for another animal: the measured confidence no longer applies
-                        local[nk] = (min(named['confidence'], .5),) + ranked[0][1][1:]
-                        ranked[0] = (nk, local[nk])
+                    elsewhere = free            # strong evidence for another animal: the measured confidence no longer applies
+                    local[nk] = (min(named['confidence'], .5),) + ranked[0][1][1:]
+                    ranked[0] = (nk, local[nk])
                     notes.append(f'Closest species before the location filter: {free[2]} ({free[0]:.2f}), which is not expected here.')
-        out_of_area = False
+        out_of_area, doubt = False, []
         if not ranked:
             top = None
             status = 'unknown'
@@ -336,7 +335,7 @@ class Engine:
             top = {'key': key, 'scientific': sci, 'common': common or sci or key,
                    'confidence': round(conf, 4), 'canopy_id': key if key in CANOPY_SPECIES else None,
                    'species_level': species_level, 'group': animal_group(sci, common)}
-            top['measured'] = bool(named) and not (elsewhere and not named.get('sure', True))         # is confidence a chance of being right, measured on labelled files?
+            top['measured'] = bool(named) and not elsewhere         # is confidence a chance of being right, measured on labelled files?
             top['score'] = top['confidence']      # the model's own score; confidence may be replaced by a measured one below
             if kind == 'audio' and not raw and 'audio' in self.local and species_level and key in local and key not in NON_ANIMAL and conf >= SOUND_FROM:
                 from local_id import sound_features
@@ -375,6 +374,20 @@ class Engine:
                 # BirdNET can "hear" a species in plain static. Nothing recognised, or only a weak match to
                 # a species not expected here, needs a sound that really stands out from the background.
                 weak = top is None or (out_of_area and top['confidence'] < KNOWN_AT)
+                heard = None if raw else self.local.get('audio', {}).get('heard')
+                if status == 'known' and heard is not None:
+                    from evidence import unpack
+                    from local_id import sound_doubt
+                    rivals = [d for d in dets['items'] if d['key'] != top['key'] and d['key'] not in NON_ANIMAL]
+                    rival = max(rivals, key=lambda d: d['confidence'], default=None)
+                    doubt = sound_doubt(rival['confidence'] if rival else 0, heard.nearest(unpack(ev.pop('plain'))), heard.cut)
+                    if doubt:
+                        status, top['measured'] = 'ambiguous', False
+                    if 'several' in doubt:
+                        notes.append(f"{rival['common']} was also heard ({rival['confidence']:.2f}), so a person should check which species this file is about.")
+                    if 'novel' in doubt:
+                        notes.append('Unlike any confirmed local recording, so the name is a suggestion and not an identification.')
+                ev.pop('plain', None)
                 if weak and not ev['clear_call']:
                     status, out_of_area = 'noise', False
                     notes = ['No clear call stands out from the background in this clip.']
@@ -390,9 +403,11 @@ class Engine:
             'external': None, 'notes': notes, 'evidence': ev, 'out_of_area': out_of_area,
             # not confidently one of the species expected here: these are the files worth grouping
             'unfamiliar': status == 'unknown' or out_of_area or (status == 'ambiguous' and not top['species_level'])
-                          or bool(elsewhere and not named.get('sure', True)),
+                          or bool(elsewhere) or 'novel' in doubt,
             'habitat': self.habitat(kind, top, out_of_area, lat, lon, date) if top and top['key'] not in NON_ANIMAL else None,
         }
+        if raw:     # everything the models said, so calibrate.py can replay the steps above
+            result['answers'] = {'local': local, 'wide': wide}
         use_ext = self.use_external if external is None else external
         if use_ext and top and top['key'] not in NON_ANIMAL and top['scientific']:
             from external import lookup

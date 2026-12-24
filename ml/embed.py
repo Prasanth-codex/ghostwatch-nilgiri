@@ -97,6 +97,13 @@ def _resnet():
     return _RESNET
 
 
+def upright(im):
+    """Phones often store a photo sideways with a note saying how to turn it. The detector turns it before drawing its
+    box, so it must be turned here too or the box lands on the wrong part of the picture."""
+    from PIL import ImageOps
+    return ImageOps.exif_transpose(im).convert('RGB')
+
+
 def crop(im, bbox=None):
     """bbox: MegaDetector [x, y, w, h] as fractions of the image; crops the animal with a margin."""
     if bbox:
@@ -115,7 +122,7 @@ def image_embedding(path, bbox=None):
     from PIL import Image
     model, tf, dev = _resnet()
     with Image.open(path) as im:
-        im = crop(im.convert('RGB'), bbox)
+        im = crop(upright(im), bbox)
         with torch.no_grad():
             v = model(tf(im).unsqueeze(0).to(dev))[0]
     return v.float().cpu().numpy()

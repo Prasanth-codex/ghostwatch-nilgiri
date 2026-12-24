@@ -137,7 +137,7 @@ def audio_evidence(y, detections, top_key, analyzer, raw=False, space=None):
         'contrast_db': round(contrast_db(window, bg), 1),
         'clear_call': bool(np.abs(y).max() > 1e-4 and (contrast_db(clip(loud), bg) >= CALL_DB or is_tonal(bg))),
         'embedding': pack(space(fp) if space else fp), 'fingerprint': 'BirdNET, locally corrected' if space else 'BirdNET',
-        'quality': audio_quality(y, contrast_db(clip(loud), bg)), **({'supervised': pack(fp)} if raw else {}),
+        'quality': audio_quality(y, contrast_db(clip(loud), bg)), **({'supervised': pack(fp)} if raw else {'plain': pack(fp)}),
     }
 
 
@@ -160,9 +160,9 @@ def look(path, box):
     """The animal's cut-out, its fingerprint and the name of the model that made it."""
     import ssl_embed
     from PIL import Image
-    from embed import crop, image_embedding
+    from embed import crop, image_embedding, upright
     with Image.open(path) as im:
-        im = im.convert('RGB')
+        im = upright(im)
         animal, size = crop(im, box), im.size
     if ssl_embed.available():
         return animal, size, ssl_embed.image_fingerprint(animal), ssl_embed.NAME
