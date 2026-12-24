@@ -125,7 +125,7 @@
       if (h && h.error) throw new Error(`the models failed to load (${h.error})`);
       if (!h && await refreshAddress()) { down = 0; continue; }
       down = h && h.ok ? 0 : down + 1;   // h.ok without ready: up and still loading models
-      if (down >= 3) throw new Error('the analysis service is offline right now. It runs on the team\'s laptop during demos; please try again later');
+      if (down >= 3) throw new Error('the analysis service is offline right now; please try again later');
       onWait(i); await new Promise((res) => setTimeout(res, 3000));
     }
     throw new Error('the analysis service is still starting; try again in a minute');
@@ -199,6 +199,7 @@
       <div style="display:flex;gap:8px"><button class="btn btn--primary" type="submit">${C.icon('upload')}${canAnalyse ? 'Analyse' : 'Upload'}</button><button class="btn" type="button" data-close-upload>Close</button></div>
     </form>`;
     dlg.classList.add('open');
+    if (canAnalyse) fetch(`${C.analysisUrl}/health`).catch(() => {});      // a sleeping service wakes while the visitor picks a file
     const form = dlg.querySelector('form'), list = dlg.querySelector('.uplist');
     const close = () => { dlg.classList.remove('open'); if (opener && opener.focus) opener.focus(); };
     dlg.querySelector('[data-close-upload]').onclick = close;

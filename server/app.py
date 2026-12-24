@@ -1,7 +1,7 @@
 """Canopy analysis service: upload one recording or camera-trap image, get a species back.
 
 Run locally:   ml\\.venv\\Scripts\\python -m uvicorn server.app:app --port 7860
-On Hugging Face Spaces it is started by the Dockerfile on port 7860.
+In the cloud:  server/modal_app.py runs this same file on Modal.
 
     GET  /health   -> {"ok": true, "ready": bool, ...}
     POST /analyze  multipart: file, lat, lon, date (YYYY-MM-DD, optional), external (true/false)
@@ -12,6 +12,7 @@ Nothing is kept on the server: the browser holds its own results and sends the f
 Environment:
     ALLOWED_ORIGINS  comma-separated sites allowed to call this from a browser
                      (default: the Vercel site and localhost)
+    CLIENT_IP_HEADER header holding the visitor's address (default: Cloudflare's; empty: use the connection's)
     CANOPY_AUDIO / CANOPY_IMAGES  set to 0 to switch a model off (saves memory)
 """
 import hashlib
@@ -51,6 +52,7 @@ state = {'ready': False, 'error': None}
 
 # One laptop serves everyone: no visitor may send files faster than this, and a full queue says so instead of hanging.
 PER_MINUTE, MAX_WAITING = 40, 12
+IP_HEADER = os.environ.get('CLIENT_IP_HEADER', 'cf-connecting-ip')
 recent, waiting = defaultdict(deque), [0]
 count_lock = threading.Lock()
 
@@ -66,7 +68,7 @@ async def limits(request: Request, call_next):
             return JSONResponse({'detail': f'the upload is larger than {max(MAX_MB.values())} MB'}, 413)
     if request.method == 'POST' and request.url.path == '/analyze':
         # the tunnel adds the visitor's address; it cannot be faked through the public link
-        who, now = request.headers.get('cf-connecting-ip') or (request.client.host if request.client else ''), time.monotonic()
+        who, now = (IP_HEADER and request.headers.get(IP_HEADER)) or (request.client.host if request.client else ''), time.monotonic()
         with count_lock:
             for k in [k for k, v in recent.items() if not v or now - v[-1] > 60]:
                 del recent[k]
