@@ -27,21 +27,23 @@ Run the commands from the `prototype` folder.
 
 ## Uploads on the live site (analysis service)
 
-Uploads on https://ghostwatch-nilgiri.vercel.app are analysed by `server/app.py`, running on Modal
-(`server/modal_app.py`), so no laptop has to stay on. To set it up (`server\.venv` is a separate environment):
+Uploads on https://ghostwatch-nilgiri.vercel.app are analysed by `server/app.py`, running on a laptop's GPU and
+reached through a free Cloudflare quick tunnel. To bring it up:
+
+    ml\.venv\Scripts\python scripts\go_live.py
+
+It starts the service, opens the tunnel, writes the new tunnel address into `js/config.js` (`analysisUrl`) and
+redeploys the site. Keep that window open; Ctrl-C stops it. While it is off, the upload dialog says analysis is
+offline, and nothing else is affected. The address changes on every start, so the script always redeploys.
+
+**Without a laptop:** `server/modal_app.py` runs the same service on Modal (tested, not in use):
 
     ml\.venv\Scripts\python -m venv server\.venv
     server\.venv\Scripts\python -m pip install modal
     server\.venv\Scripts\modal setup
     server\.venv\Scripts\modal deploy server\modal_app.py
 
-Put the printed address in `js/config.js` (`analysisUrl`) and redeploy the site. Run the last command again after
-changing code in `ml/` or `server/`. The service sleeps after 10 quiet minutes and wakes on the next request.
-
-**Backup: from a laptop.** This starts the service, opens a free Cloudflare quick tunnel, writes its address into
-`js/config.js` and redeploys the site. Keep the window open; the address changes on every start:
-
-    ml\.venv\Scripts\python scripts\go_live.py
+Then put the printed address in `js/config.js` and redeploy the site.
 
 To use a classifier trained on labelled data, run `ml/train.py` (see `--help`), then restart
 `go_live.py`. The classifier steps aside for anything unlike its training data.

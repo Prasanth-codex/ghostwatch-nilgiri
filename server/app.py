@@ -100,10 +100,26 @@ app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r'h
                    allow_methods=['GET', 'POST'], allow_headers=['*'])
 
 
+def practise():
+    """Analyse three seconds of noise: the first recording is slow (code is compiled on first use), so no visitor gets it."""
+    if not engine.want_audio:
+        return
+    import numpy as np
+    import soundfile
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            path = Path(tmp) / 'practice.wav'
+            soundfile.write(path, np.random.default_rng(0).normal(scale=.05, size=3 * 44100), 44100)
+            engine.analyze(path, *OOTY, None, external=False, evidence=True)
+    except Exception:       # only a rehearsal: the service works without it
+        traceback.print_exc()
+
+
 def _warm():
     try:
         with model_lock:
             engine.warm_up()
+            practise()
         state['ready'] = True
     except Exception as e:  # keep serving /health so the problem is visible
         state['error'] = f'{type(e).__name__}: {e}'

@@ -31,6 +31,10 @@
   C.toggleTheme = () => C.setTheme(C.theme() === 'dark' ? 'light' : 'dark');
   C.cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   C.hexRgb = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  // The analysis service sleeps when unused. Opening any page wakes it, so it is ready by the time a file is chosen.
+  const service = ((window.CANOPY_CONFIG || {}).analysisUrl || '').replace(/\/+$/, '');
+  if (service && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) fetch(`${service}/health`).catch(() => {});
+
   C.themeButton = () =>
     `<button class="theme-toggle" type="button" data-theme-toggle title="Night mode" aria-label="Night mode">${C.icon('moon')}<span class="lbl">Night mode</span></button>`;
   document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-toggle]')) C.toggleTheme(); });

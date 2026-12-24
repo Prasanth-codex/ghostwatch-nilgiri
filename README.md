@@ -88,7 +88,7 @@ Implemented in [`ml/`](ml/).
 
 **Why pretrained models instead of training from scratch:** little labelled Nilgiri data exists. BirdNET and SpeciesNet are trained on millions of labelled examples and are already used by conservation organisations. Training from scratch in a hackathon would perform worse, so only a small local layer is trained on top.
 
-**Hardware:** developed on a laptop GPU (NVIDIA RTX 4050, CUDA via PyTorch). Live uploads run on ordinary cloud processors ([`server/modal_app.py`](server/modal_app.py)); 33 test files got the same answers on both. It needs no paid API.
+**Hardware:** runs on a laptop GPU (NVIDIA RTX 4050, CUDA via PyTorch), which also answers live uploads. It can run in the cloud on ordinary processors too ([`server/modal_app.py`](server/modal_app.py)): 33 test files got the same answers on both. It needs no paid API.
 
 ## 4. Evaluation and results
 
@@ -255,7 +255,7 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 - **Combining sound and photo is a simple rule:** it assumes the two sources make mistakes independently, and neither agreement nor the conflict rule has been measured on real paired field data. The combined scores in the sample season are illustrative.
 - **Uploads and the change analysis are separate:** a few uploads cannot show a population trend, so uploads do not change the Ghost Population results.
 - **One status per file:** other species in a clip are listed and drawn, but the status comes from the best match.
-- **Uploads need the analysis service,** which runs on Modal's free monthly credit. It sleeps after 10 quiet minutes, so the first upload after that can take up to about a minute. Saved results stay viewable when it is offline.
+- **Uploads need the analysis service,** which runs on a laptop during the evaluation. Saved results stay viewable when it is offline.
 - **Coarse camera labels:** SpeciesNet sometimes returns only a genus or family. These are kept at that level and never guessed down to a species.
 - **File-level scoring:** the evaluator scores whole files, not time segments within a clip.
 - **Prototype data:** without a connected database, the dashboard shows a sample season or the visitor's own uploads, not live field data.
@@ -301,8 +301,8 @@ js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
 supabase/          schema with row-level security, and a one-shot setup file (schema + sample season)
-scripts/           build-seed.mjs (setup SQL from js/data.js), go_live.py (backup: analysis service from a laptop + deploy)
-server/modal_app.py   runs the analysis service on Modal
+scripts/           build-seed.mjs (setup SQL from js/data.js), go_live.py (analysis service + deploy)
+server/modal_app.py   the same service in the cloud (tested, not in use)
 ml/predict.py      runs BirdNET and SpeciesNet over a folder
 ml/engine.py       analyses one uploaded file
 ml/evidence.py     spectrogram, call band, noise check, fingerprints
