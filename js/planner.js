@@ -1,6 +1,7 @@
 /* The best set of field sites for any budget: the same exact method as choose_sites() in ghost/analyse.py. */
 (function (root) {
   root.planSites = (sites, budget, minimum) => {
+    if (!Number.isFinite(budget)) return null;
     const names = [...new Set(sites.map((s) => s.region))].sort();
     let best = new Map([[[0, ...names.map(() => 0)].join(), { v: 0, pick: [] }]]);
     sites.forEach((s, i) => {

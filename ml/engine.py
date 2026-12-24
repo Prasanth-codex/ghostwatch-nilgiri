@@ -13,6 +13,7 @@ Models load once and stay in memory. Each upload goes through:
   4. external check - GBIF (has it been recorded near this site / in India?) and a
                      Wikipedia summary, for species-level answers (see external.py)
 """
+import gc
 import os
 import sys
 import time
@@ -388,9 +389,11 @@ class Engine:
                     if 'novel' in doubt:
                         notes.append('Unlike any confirmed local recording, so the name is a suggestion and not an identification.')
                 ev.pop('plain', None)
-                if weak and not ev['clear_call']:
-                    status, out_of_area = 'noise', False
-                    notes = ['No clear call stands out from the background in this clip.']
+                if ev['machine'] or (weak and not ev['clear_call']):
+                    status, out_of_area, doubt = 'noise', False, []
+                    top = {**top, 'measured': False} if top else top
+                    notes = ['A steady hum of constant loudness, as machines make and animals do not.' if ev['machine']
+                             else 'No clear call stands out from the background in this clip.']
             else:
                 from evidence import image_evidence
                 ev = image_evidence(path, box, seen, raw)
@@ -423,11 +426,18 @@ class Engine:
         analyzer = self.birdnet()
         from birdnetlib import Recording
         rec = Recording(analyzer, str(path), min_conf=0.1)
+        failed = None
         try:
             rec.analyze()
         except Exception as e:  # unreadable / corrupt audio is a problem with the file, not the server
-            raise ValueError(f'the audio could not be read ({type(e).__name__}); '
-                             'try WAV or FLAC if this is another format') from e
+            failed = type(e).__name__
+        if failed:
+            # outside the except block, so nothing holds on to the open file and Windows can delete the upload
+            del rec
+            gc.collect()
+            raise ValueError(f'the audio could not be read ({failed}); try WAV or FLAC if this is another format')
+        if rec.ndarray is None or not len(rec.ndarray):
+            raise ValueError('the recording holds no sound')
         allowed = self.allowed(lat, lon, date)
         local, wide, items = {}, {}, []
         for d in rec.detections:
@@ -460,8 +470,8 @@ class Engine:
         try:
             with Image.open(path) as im:
                 im.load()
-        except Exception as e:
-            raise ValueError(f'the image is damaged or incomplete ({e})') from e
+        except Exception:       # the library's own message holds the server's file path
+            raise ValueError('the image is damaged or incomplete') from None
         finally:
             ImageFile.LOAD_TRUNCATED_IMAGES = lenient
         sn = self.speciesnet()

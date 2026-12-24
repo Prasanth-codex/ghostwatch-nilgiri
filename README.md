@@ -140,7 +140,7 @@ ml\.venv\Scripts\python ml\evaluate.py --pred ml\out\predictions.csv --truth ans
 - **Camera traps:** the 9 test images that ship with SpeciesNet (6 species, 2 blanks, 1 person, 1 vehicle) scored 9/9 correct: precision 100%, recall 100% at cut-off 0.50, geofence off.
 - **Audio:** BirdNET's example recording, with the location filter off, gave species-level detections at confidence 0.5 or higher, plus an engine-noise detection. With the Ooty filter on, its North American birds are correctly removed and the engine noise is kept.
 - **Grouping cut-offs:** chosen on half of the test species and checked on the other half, 12 times over ([`ml/calibrate.py`](ml/calibrate.py)).
-- **Automated tests:** 65 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 15 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 16 ([`js/tests/`](js/tests/)) for combined evidence, the planner and field advice, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
+- **Automated tests:** 71 tests ([`ml/tests/`](ml/tests/)) for the upload pipeline and 17 ([`ghost/tests/`](ghost/tests/)) for the bonus mission and 17 ([`js/tests/`](js/tests/)) for combined evidence, the planner and field advice, covering corrupt, truncated and empty files, odd answer-key formats, the upload service, noise filtering, out-of-area species and clustering.
 
 ## Bonus mission: The Ghost Population
 
@@ -159,14 +159,17 @@ Open **Ghost Population** in the menu ([`ghost.html`](ghost.html)). The analysis
 
 **Accuracy on known (CAL) sites**, 10-fold cross-validation with whole sites held out:
 
-| Check | Raw detections | GhostWatch AI |
-|---|---|---|
-| Presence calls correct | 74.3% | **90.4%** |
-| Presence calls correct in W3 | 65.8% | **87.3%** |
-| Reported losses that were real | 47 of 120 (39%) | **65 of 86 (76%)** |
-| Losses rated 80% or more likely that were real | – | **41 of 46 (89%)** |
-| Real losses found (of 101) | 47% | **64%** |
-| Average error in regional change | 14.5 points | **7.9 points** |
+| Check | Raw detections | Detected twice | GhostWatch AI |
+|---|---|---|---|
+| Presence calls correct | 74.3% | 82.3% | **90.4%** |
+| Presence calls correct in W3 | 65.8% | – | **87.3%** |
+| Reported losses that were real | 47 of 120 (39%) | 71 of 139 (51%) | **65 of 86 (76%)** |
+| Losses rated 80% or more likely that were real | – | – | **41 of 46 (89%)** |
+| Real losses found (of 101) | 47% | **70%** | 64% |
+| Reported arrivals that were real | 38 of 120 (32%) | – | **38 of 58 (66%)** |
+| Average error in regional change | 14.5 points | – | **7.9 points** |
+
+"Detected twice" is a stricter simple rule: a species counts as present only after two detections. It finds slightly more real losses than the model (71 against 65), but nearly half of the losses it reports are false.
 
 Presence AUC is 0.970 and the Brier score is 0.069.
 
@@ -174,11 +177,12 @@ Presence AUC is 0.970 and the Brier score is 0.069.
 
 **Limits.**
 - About a third of real losses are still missed.
+- About a third of reported arrivals are not real (20 of 58), so check an arrival before reporting it.
 - The 90% ranges held the true regional change 25 times out of 30, so they are slightly narrow.
 - Model settings were chosen on the same CAL sites, so results on new sites may be a little lower.
 - The files do not label CAL and BLIND. The 60 sites in `reference_occupancy.csv` were taken as CAL and the other 60 as BLIND; BLIND sites never contribute a label.
 
-**Run it offline** (about 20 seconds, no internet, no GPU):
+**Run it offline** (one to three minutes, no internet, no GPU):
 ```
 ml\.venv\Scripts\python ghost\analyse.py
 ml\.venv\Scripts\python -m unittest discover -s ghost\tests
@@ -229,7 +233,7 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
 
 | Criterion | Evidence |
 |---|---|
-| **Multimodal fusion, and coping when a source is missing** | Sound, photo and location are weighed together; conflicts are resolved or sent to a person; a missing source is stated and the file keeps its own result ([`js/fuse.js`](js/fuse.js), 11 tests) |
+| **Multimodal fusion, and coping when a source is missing** | Sound, photo and location are weighed together; conflicts are resolved or sent to a person; a missing source is stated and the file keeps its own result ([`js/fuse.js`](js/fuse.js), 12 tests) |
 | **Open-set novelty and unsupervised pattern discovery** | Self-supervised fingerprints and clustering with no fixed number of groups. 0 of 35 unfamiliar photos (frogs, lizards) and 0 of 12 unfamiliar sounds (all frogs) were accepted as known ([section 4](#4-evaluation-and-results)) |
 | **Ecological plausibility and explainable evidence** | Site and season location model for birds, a Nilgiri list for mammals, GBIF records nearby, habitat links, and a plain-language reason with every result |
 | **Dashboard clarity and live execution** | Live site with spectrograms, photos with boxes, cluster map, ranked queue and measured accuracy. Uploads run the real models |
@@ -246,6 +250,8 @@ Access is enforced **in the database** with PostgreSQL row-level security: **28 
   - Nilgiri pipit: BirdNET is likely to call it a Paddyfield pipit. The library has no recording of either, so the call should be sent to a person as unlike any confirmed recording; this has not been tested on real pipit calls.
   - Wood pigeon: no stand-in.
 - **Location filter under-predicts endemics:** BirdNET's own species list for Ooty leaves out the Nilgiri flycatcher and the sholakilis, so the pipeline adds them back (`ALWAYS_ALLOW`).
+- **Grouping is weaker for truly new animals:** the 92% purity was measured on the 18 familiar species. In a separate small check on 33 unfamiliar files, only 10 were grouped by the right species (23 by the right genus). Treat a group as a reason to look, not as one new species.
+- **Dates and clocks:** a recording's date comes from the photo data or the file name. A clock set to the future is ignored, but a wrong time zone or a slow clock cannot be noticed.
 - **Combining sound and photo is a simple rule:** it assumes the two sources make mistakes independently, and neither agreement nor the conflict rule has been measured on real paired field data. The combined scores in the sample season are illustrative.
 - **Uploads and the change analysis are separate:** a few uploads cannot show a population trend, so uploads do not change the Ghost Population results.
 - **One status per file:** other species in a clip are listed and drawn, but the status comes from the best match.
@@ -290,7 +296,7 @@ js/accuracy-data.js  measured results, written by ml/calibrate.py
 js/planner.js      best field sites for a budget
 js/advice.js       picks the field advice for a result; texts in js/advice-data.js
 adaption/          how the Tamil advice was made with Adaption
-js/tests/          15 automated tests
+js/tests/          17 automated tests
 js/uploads.js      the visitor's uploads as dashboard data
 js/data.js         sample season (sites, species, recordings, frames, observations)
 css/canopy.css     styles
@@ -306,9 +312,9 @@ ml/labels.py       species name harmonisation and Nilgiri corrections
 ml/ssl_embed.py    self-supervised photo fingerprints (DINOv2)
 ml/local_id.py     local species library, sound space, measured confidence
 ml/fetch_testset.py, ml/benchmark.py, ml/calibrate.py   labelled test files, scoring, fitting
-ml/tests/          62 automated tests
+ml/tests/          71 automated tests
 ghost.html, js/ghost.js, css/ghost.css   Ghost Population page
-ghost/             bonus mission: cleaning, model, decisions, 15 tests
+ghost/             bonus mission: cleaning, model, decisions, 17 tests
 ghost/out/         bonus mission result tables
 ml/requirements.txt  pinned versions
 ```

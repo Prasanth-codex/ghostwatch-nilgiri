@@ -6,6 +6,8 @@
 (function () {
   const C = window.Canopy, B = C.backend, U = (C.uploads = {});
   const VIEW = 'canopy-view', KEEP_AUDIO_MB = 25;
+  // poached or persecuted animals: the page then warns against sharing the place
+  const SENSITIVE = /^(panthera (pardus|tigris)|elephas maximus|melursus ursinus|manis crassicaudata|loris lydekkerianus|nilgiritragus hylocrius)\b/i;
   const OTHER = { blank: 'Empty frame', human: 'Person', vehicle: 'Vehicle', noise: 'Noise only' };
   let rows = [], groups = { points: [], clusters: [] };
 
@@ -95,7 +97,7 @@
     if (f && f.conflict) {
       const p = find(f.partner), a = r.result.top, b = p.result.top;
       const names = `The ${r.kind === 'image' ? 'photo' : 'recording'} says ${a.common} (${a.confidence.toFixed(2)}); the ${p.kind === 'image' ? 'photo' : 'recording'} ${p.name}, ${gapText(f.gap)} apart, says ${b.common} (${b.confidence.toFixed(2)}).`;
-      out.push(f.winner ? `${names} The ${find(f.winner).kind === 'image' ? 'photo' : 'recording'} is clearly stronger, so ${find(f.winner).result.top.common} is used, with less confidence.` : `${names} Neither is clearly stronger, so no name is accepted until a person has checked.`);
+      out.push(f.winner ? `${names} The ${find(f.winner).kind === 'image' ? 'photo' : 'recording'} is clearly stronger, so ${find(f.winner).result.top.common} is used${f.conf < find(f.winner).result.top.confidence ? ', with less confidence' : ''}.` : `${names} Neither is clearly stronger, so no name is accepted until a person has checked.`);
     } else if (f) {
       const p = find(f.partner), what = p.kind === 'image' ? 'photo' : 'recording';
       out.push(f.gap === null ? `A ${what} from this site (${p.name}) shows the same species. The files don’t both carry a time, so the confidence was not raised.`
@@ -121,7 +123,7 @@
     const OBS = list.map((r) => {
       const x = r.result, t = x.top, ev = x.evidence || {}, both = pairs[r.id], mate = both && find(both.partner).result.top, st = both ? both.status : statusOf(r), d = when(r), own = t ? t.confidence : 0, conf = both ? both.conf : own, decided = both && both.conflict && both.winner ? find(both.winner) : null, label = labelOf(decided || r), t1 = decided ? decided.result.top : t;
       const spId = `${r.kind}:${st === 'unknown' ? 'unknown' : st === 'noise' ? 'noise-' + x.status : t1.key}`;
-      SPECIES[spId] = { common: label, sci: st === 'known' || st === 'ambiguous' ? t1.scientific || '' : '', sil: st === 'noise' ? 'noise' : t1 && t1.group === 'aves' ? 'bird' : r.kind === 'image' ? 'paw' : st === 'unknown' ? 'noise' : 'bird' };
+      SPECIES[spId] = { sensitive: st !== 'unknown' && st !== 'noise' && SENSITIVE.test(t1.scientific || ''), common: label, sci: st === 'known' || st === 'ambiguous' ? t1.scientific || '' : '', sil: st === 'noise' ? 'noise' : t1 && t1.group === 'aves' ? 'bird' : r.kind === 'image' ? 'paw' : st === 'unknown' ? 'noise' : 'bird' };
       const o = { id: r.id, upload: true, file: r.name, date: day(d), fullDate: day(d, true), time: clock(d), timeLabel: x.recorded_at ? 'Recorded' : 'Uploaded',
         site: r.site, sp: spId, status: st, modelStatus: x.status, source: both ? 'both' : r.kind, kind: r.kind, partner: both ? both.partner : null, conflict: !!(both && both.conflict), decided: !!decided, lookalike: r.kind === 'image' && x.status === 'ambiguous' && !!x.unfamiliar && !x.out_of_area && !!(t && t.species_level), lowq: poor(r), conf, cluster: clusterOf[r.id] || null, outOfRange: !!(x.out_of_area || (r.ext && r.ext.out_of_range)),
         audio: r.kind === 'audio' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null, image: r.kind === 'image' ? { label: t ? t.common : label, conf: own } : mate ? { label: mate.common, conf: mate.confidence } : null,

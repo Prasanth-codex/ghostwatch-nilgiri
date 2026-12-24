@@ -6,7 +6,7 @@ import base64
 import io
 import re
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +17,7 @@ FMIN = 300            # below this is mostly wind and handling noise
 WINDOW_S, SEGMENT_S = 3, 30
 CLEAR_AT = 0.4        # a second species in the same window counts as an overlapping call from this score
 CALL_DB = 15          # static and simulated wind gusts peak at 14 dB above their own background; calls go well past it
+STEADY = 0.02
 
 
 def spectrum(y):
@@ -48,6 +49,17 @@ def is_tonal(bg):
     db = 10 * np.log10(bg[6:])
     smooth = np.array([np.median(db[max(0, i - 15):i + 16]) for i in range(len(db))])
     return float((db - smooth).max()) > 15
+
+
+def is_machine(y):
+    """A hum that never changes loudness (generator, transformer, test tone). Animal calls come and go: across real
+    recordings the loudness of 50 ms slices varies far more than this."""
+    n = RATE // 20
+    m = len(y) // n
+    if m < 20:
+        return False
+    e = np.sqrt((np.asarray(y[:m * n], dtype=np.float64).reshape(m, n) ** 2).mean(axis=1))
+    return bool(e.mean() > 1e-4 and e.std() / e.mean() < STEADY)
 
 
 def call_band(y, bg):
@@ -136,6 +148,7 @@ def audio_evidence(y, detections, top_key, analyzer, raw=False, space=None):
         'events': events, 'focus_s': round(float(focus), 2), 'band_khz': call_band(window, bg),
         'contrast_db': round(contrast_db(window, bg), 1),
         'clear_call': bool(np.abs(y).max() > 1e-4 and (contrast_db(clip(loud), bg) >= CALL_DB or is_tonal(bg))),
+        'machine': is_machine(y),
         'embedding': pack(space(fp) if space else fp), 'fingerprint': 'BirdNET, locally corrected' if space else 'BirdNET',
         'quality': audio_quality(y, contrast_db(clip(loud), bg)), **({'supervised': pack(fp)} if raw else {'plain': pack(fp)}),
     }
@@ -234,6 +247,11 @@ def unpack(s):
 
 
 # ---------------------------------------------------------------- when was it recorded?
+def _past(t):
+    """A clock set to the future is a wrong clock (a day's grace for time zones)."""
+    return t.isoformat() if t <= datetime.now() + timedelta(days=1) else None
+
+
 def taken_at(name, path=None):
     """From the photo's EXIF, or a recorder-style file name (AudioMoth 20261219_061420.WAV). None if unknown."""
     text = None
@@ -247,13 +265,13 @@ def taken_at(name, path=None):
             text = None
     if text:
         try:
-            return datetime.strptime(str(text).strip('\x00 '), '%Y:%m:%d %H:%M:%S').isoformat()
+            return _past(datetime.strptime(str(text).strip('\x00 '), '%Y:%m:%d %H:%M:%S'))
         except ValueError:
             pass
     m = re.search(r'(?<!\d)((?:19|20)\d{6})[_\-T ]?(\d{6})(?!\d)', str(name))
     if m:
         try:
-            return datetime.strptime(m[1] + m[2], '%Y%m%d%H%M%S').isoformat()
+            return _past(datetime.strptime(m[1] + m[2], '%Y%m%d%H%M%S'))
         except ValueError:
             pass
     return None

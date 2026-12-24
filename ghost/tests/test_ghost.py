@@ -51,6 +51,28 @@ class Cleaning(unittest.TestCase):
             self.assertEqual(d.event_count[0], 3)       # the gap in one copy is filled from the other
 
 
+    def edited(self, name, change):
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in DATA.glob('*.csv'):
+                Path(tmp, f.name).write_bytes(f.read_bytes())
+            p = Path(tmp, name)
+            change(pd.read_csv(p, dtype=str, keep_default_na=False)).to_csv(p, index=False)
+            return load(tmp)
+
+    def test_unusable_files_stop_with_a_plain_message(self):
+        with self.assertRaisesRegex(SystemExit, 'audit_cost is missing'):
+            self.edited('sites.csv', lambda t: t.assign(audit_cost=[''] + list(t.audit_cost[1:])))
+        with self.assertRaisesRegex(SystemExit, 'has no column audit_cost'):
+            self.edited('sites.csv', lambda t: t.drop(columns='audit_cost'))
+        with self.assertRaisesRegex(SystemExit, 'no rows'):
+            self.edited('sites.csv', lambda t: t.head(0))
+
+    def test_rows_outside_the_study_are_dropped_and_counted(self):
+        out = self.edited('surveys.csv', lambda t: t.assign(wave=['W9'] + list(t.wave[1:])))
+        self.assertEqual(len(out['surveys']), 120 * 4 * 12 - 1)
+        self.assertIn('wave: not in the study', set(out['log'].iloc[:, 1]))
+
+
 class Separation(unittest.TestCase):
     def test_blind_sites_never_train(self):
         self.assertEqual(len(G.blind), 60)

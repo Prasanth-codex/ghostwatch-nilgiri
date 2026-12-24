@@ -31,15 +31,19 @@
 <script>
 Canopy.ready.then(function () {
   const C = Canopy, D = CANOPY, B = Canopy.backend, $ = (s) => document.querySelector(s);
-  const id = new URLSearchParams(location.search).get('id') || 'OBS-1219-0415';
-  const o = C.obsById(id) || C.obsById('OBS-1219-0415');
+  const asked = new URLSearchParams(location.search).get('id'), o = asked ? C.obsById(asked) : D.OBS[0];
+  if (!o) {
+    document.title = 'Observation not found · GhostWatch AI';
+    C.mountShell('recordings', '<nav class="crumbs" aria-label="Breadcrumb"><a href="dashboard.html">Dashboard</a><span>/</span><b>Not found</b></nav>');
+    $('#sheet').innerHTML = `<div class="empty"><h1 style="font-size:28px">Observation not found</h1><p>${asked ? `There is no record ${C.esc(asked)} here. An upload can only be opened in the browser that made it, and some records are hidden from student accounts.` : 'There are no records yet.'}</p><p><a class="btn" href="analysis.html">See all identifications</a></p></div>`;
+    return;
+  }
   const idx = D.OBS.indexOf(o), prev = D.OBS[idx - 1], next = D.OBS[idx + 1];
   const s = C.sp(o.sp), site = D.SITES[o.site], rec = o.rec ? D.REC[o.rec] : null, frame = o.frame ? D.FRAMES[o.frame] : null;
   document.title = `${o.id} · ${s.common} · GhostWatch AI`;
 
   C.mountShell('recordings', `
     <nav class="crumbs" aria-label="Breadcrumb"><a href="dashboard.html">Dashboard</a><span>/</span><a href="analysis.html#p-results">Identifications</a><span>/</span><b>${o.id}</b></nav>
-    <label class="search">${C.icon('search')}<span class="visually-hidden">Search</span><input class="input" type="search" placeholder="Species, cluster ID, recorder, observation…"></label>
     <span class="sync">${C.icon('sync')} ${o.upload ? 'Your upload' : 'Sample data'}</span>`);
 
   const weather = o.upload ? 'Not recorded' : { avalanche: '9°C · RH 94% · light drizzle 06:14–06:15 · wind 2 m/s W', mukurthi: '6°C · RH 88% · clear · wind 4 m/s SW', upperbhavani: '11°C · RH 97% · rain 4.2 mm overnight', doddabetta: '5°C · RH 82% · clear', bangitappal: '8°C · RH 95% · mist' }[o.site] || '—';
@@ -94,7 +98,7 @@ Canopy.ready.then(function () {
       </section>
 
       <section class="full" style="border-bottom:0">
-        <div class="panel__head"><h2>Reviewer notes</h2><span class="sub"><span id="notes-n"></span> · ${o.upload ? 'saved in this browser only' : `visible to everyone on the ${site.name} team`}</span></div>
+        <div class="panel__head"><h2>Reviewer notes</h2><span class="sub"><span id="notes-n"></span> · ${o.upload ? 'saved in this browser only' : B.demo ? 'example notes; yours are not saved' : `visible to everyone on the ${site.name} team`}</span></div>
         <div class="notes" id="notes"></div>
         <form class="note-form" id="noteform">
           <div class="who-l" style="font-size:12.5px"><b id="me-name">You</b><small>adding a note</small></div>
@@ -145,7 +149,12 @@ Canopy.ready.then(function () {
   };
   let current = o.status;
   const decide = async (d) => {
-    if (d === 'second') { C.toast('Second review requested from S. Menon'); return; }
+    if (d === 'second') {
+      const text = 'Second review requested: please check this identification.';
+      try { await B.addNote(o.id, text); } catch (err) { C.toast(B.explain(err)); return; }
+      notes.push([me.full_name || 'You', 'just now', text]); drawNotes();
+      C.toast(o.upload ? 'Request added to the notes in this browser' : B.demo ? 'Sample season: shown here only, nobody is notified' : 'Request added to the notes for the team'); return;
+    }
     const before = current, paint = (x) => { document.querySelector('.specimen__head .tag').outerHTML = C.tag(x); current = x; };
     paint(d);
     try { await B.setStatus(o.id, d); } catch (err) { paint(before); C.toast(B.explain(err)); return; }

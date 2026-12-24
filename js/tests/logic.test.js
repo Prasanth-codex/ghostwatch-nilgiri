@@ -52,6 +52,11 @@ test('a match hours away does not hide a contradiction minutes away, one in the 
   assert.equal(r.a.conflict, true); assert.equal(r.p.partner, 'a'); assert.equal(r.b.partner, 'p'); assert.ok(!r.b.conflict);
   assert.ok(!fuseSources([koel, fowl, { ...late, at: T + 900000 }]).p.conflict);
 });
+test('one species under two scientific names agrees, and a missing confidence is ignored', () => {
+  const dove = { ...koel, sci: 'Streptopelia chinensis', conf: .9 }, same = { ...fowl, sci: 'Spilopelia chinensis', conf: .9, status: 'known' };
+  assert.ok(!fuseSources([dove, same]).a.conflict); assert.equal(fuseSources([dove, same]).a.partner, 'p');
+  assert.deepEqual(fuseSources([dove, { ...same, conf: NaN }]), {});
+});
 test('one missing source changes nothing', () => { assert.deepEqual(fuseSources([koel]), {}); });
 
 global.window = {}; eval(fs.readFileSync(path.join(__dirname, '../ghost-data.js'), 'utf8'));

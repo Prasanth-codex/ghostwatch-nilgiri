@@ -621,6 +621,11 @@ legend { font-weight: 500; font-size: 12.5px; padding: 0; margin-bottom: 6px; }
   .trends { grid-template-columns: 1fr; }
   .trends > div { border-right: 0; border-bottom: 1px solid var(--rule-soft); }
   .note, .note-form { grid-template-columns: 1fr; gap: 6px; }
+  .specimen__head { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .specimen__head h1 { font-size: 27px; overflow-wrap: anywhere; }
+  .specimen__head .acc { overflow-wrap: anywhere; }
+  .specimen__grid > section { padding: 16px; }
+  .specimen__grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .auth { padding: 60px 14px 24px; }

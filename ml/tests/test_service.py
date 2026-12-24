@@ -104,6 +104,25 @@ class SoundDoubt(unittest.TestCase):
         self.assertEqual(sound_doubt(0, h.nearest(rng.normal(size=32)), h.cut), ['novel'])
 
 
+class PlainChecks(unittest.TestCase):
+    def test_a_steady_hum_is_a_machine_and_a_broken_call_is_not(self):
+        from evidence import RATE, is_machine
+        t = np.arange(RATE * 5) / RATE
+        tone = .3 * np.sin(2 * np.pi * 440 * t)
+        self.assertTrue(is_machine(tone))
+        self.assertFalse(is_machine(tone * (np.sin(2 * np.pi * 3 * t) > 0)))
+        self.assertFalse(is_machine(np.zeros(RATE * 5)))
+
+    def test_a_clock_set_to_the_future_is_ignored(self):
+        from evidence import taken_at
+        self.assertEqual(taken_at('20251219_061420.WAV'), '2025-12-19T06:14:20')
+        self.assertIsNone(taken_at('20991219_061420.WAV'))
+
+    def test_two_names_for_one_dove(self):
+        from labels import best_key
+        self.assertEqual(best_key('Spilopelia chinensis', ''), best_key('Streptopelia chinensis', ''))
+
+
 class Service(unittest.TestCase):
     """The HTTP layer, with the models stubbed so these run in a second."""
 
@@ -116,6 +135,9 @@ class Service(unittest.TestCase):
         from fastapi.testclient import TestClient
         cls.app_module.state.update(ready=True, error=None)
         cls.client = TestClient(cls.app_module.app)
+
+    def setUp(self):
+        self.app_module.recent.clear()
 
     def post(self, name, data=b'x' * 100, **form):
         return self.client.post('/analyze', files={'file': (name, data)}, data=form)
@@ -138,6 +160,25 @@ class Service(unittest.TestCase):
         with mock.patch.dict(self.app_module.MAX_MB, {'image': 1}):
             r = self.post('big.jpg', b'x' * (1024 * 1024 + 10))
         self.assertEqual(r.status_code, 413)
+
+    def test_too_many_files_and_a_full_queue_are_refused(self):
+        app = self.app_module
+        with mock.patch.object(app, 'PER_MINUTE', 2):
+            codes = [self.post('notes.txt').status_code for _ in range(3)]
+        self.assertEqual(codes, [400, 400, 429])
+        app.recent.clear()
+        with mock.patch.object(app, 'MAX_WAITING', 0):
+            self.assertEqual(self.post('a.jpg').status_code, 503)
+        self.assertEqual(app.waiting[0], 0)
+
+    def test_future_date_is_refused(self):
+        r = self.post('a.jpg', date='2099-01-01')
+        self.assertEqual((r.status_code, 'future' in r.json()['detail']), (400, True))
+
+    def test_cluster_refuses_nan_politely(self):
+        r = self.client.post('/cluster', content='{"items": [{"id": "a", "kind": "audio", "embedding": NaN}]}',
+                             headers={'Content-Type': 'application/json'})
+        self.assertEqual(r.status_code, 422, r.text)
 
     def test_engine_errors_become_422_or_500(self):
         eng = self.app_module.engine

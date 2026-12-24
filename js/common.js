@@ -32,7 +32,7 @@
   C.cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   C.hexRgb = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   C.themeButton = () =>
-    `<button class="theme-toggle" type="button" data-theme-toggle>${C.icon('moon')}<span class="lbl">Night mode</span></button>`;
+    `<button class="theme-toggle" type="button" data-theme-toggle title="Night mode" aria-label="Night mode">${C.icon('moon')}<span class="lbl">Night mode</span></button>`;
   document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-toggle]')) C.toggleTheme(); });
 
   /* ---------- thin-line icons (slightly irregular, hand-inked) ---------- */

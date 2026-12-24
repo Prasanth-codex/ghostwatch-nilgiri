@@ -157,15 +157,16 @@ Canopy.ready.then(function () {
   /* trust */
   const cov = V.interval_coverage, of = (o) => `${o.correct} of ${o.called}`;
   $('#g-trustnote').textContent = `Checked on the ${G.counts.cal} sites with known answers (CAL). Each site was predicted by a model that had not seen it.`;
-  $('#g-trust').innerHTML = `<thead><tr><th>Check</th><th class="num">Raw detections</th><th class="num">Corrected</th></tr></thead><tbody>${[
-    ['Presence calls correct, all periods', pct(V.presence.any_detection), pct(V.presence.model.accuracy)],
-    ['Presence calls correct, last period', pct(V.by_wave[3].raw), pct(V.by_wave[3].model)],
-    ['Reported losses that were real', of(L.raw), of(L.model)],
-    ['“Lost” (80% sure) that were real', '–', of(L.sure)],
-    [`Share of the ${L.true} real losses found`, pct(L.raw.recall), pct(L.model.recall)],
-    ['Average error in regional change', `${(V.trend_error.raw * 100).toFixed(1)} pts`, `${(V.trend_error.model * 100).toFixed(1)} pts`],
-    ['“Quiet, still there” that were there', '–', `${V.ghost.still_there} of ${V.ghost.called}`],
-  ].map((r) => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num"><b>${r[2]}</b></td></tr>`).join('')}</tbody>`;
+  $('#g-trust').innerHTML = `<thead><tr><th>Check</th><th class="num">Raw detections</th><th class="num">Detected twice</th><th class="num">Corrected</th></tr></thead><tbody>${[
+    ['Presence calls correct, all periods', pct(V.presence.any_detection), pct(V.presence.two_detections), pct(V.presence.model.accuracy)],
+    ['Presence calls correct, last period', pct(V.by_wave[3].raw), '–', pct(V.by_wave[3].model)],
+    ['Reported losses that were real', of(L.raw), of(L.two), of(L.model)],
+    ['“Lost” (80% sure) that were real', '–', '–', of(L.sure)],
+    [`Share of the ${L.true} real losses found`, pct(L.raw.recall), pct(L.two.recall), pct(L.model.recall)],
+    ['Reported arrivals that were real', `${V.gain.raw_correct} of ${V.gain.raw_called}`, '–', `${V.gain.model_correct} of ${V.gain.model_called}`],
+    ['Average error in regional change', `${(V.trend_error.raw * 100).toFixed(1)} pts`, '–', `${(V.trend_error.model * 100).toFixed(1)} pts`],
+    ['“Quiet, still there” that were there', '–', '–', `${V.ghost.still_there} of ${V.ghost.called}`],
+  ].map((r) => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num"><b>${r[3]}</b></td></tr>`).join('')}</tbody>`;
   $('#g-limits').innerHTML = `<ul><li>About a third of real losses are still missed (${L.true - L.model.correct} of ${L.true}).</li><li>The 90% ranges held the true regional change ${cov.inside} times out of ${cov.of}, so treat them as slightly too narrow.</li><li>Settings were chosen on the same known sites, so results on new sites may be a little lower.</li><li>The files do not label CAL and BLIND. The ${G.counts.cal} sites listed in reference_occupancy.csv were taken as CAL.</li></ul>`;
 
   /* data */

@@ -42,11 +42,11 @@
       <a class="wordmark" href="dashboard.html">GhostWatch AI<small>Nilgiri Biosphere · field station</small></a>
       <nav aria-label="Main">
         <span class="sc navlabel">Survey</span>
-        ${nav.map(([k, l, ic, href, n, rust]) => `<a href="${href}" ${k === active ? 'aria-current="page"' : ''}>${C.icon(ic)}<span>${l}</span><span class="count ${rust ? 'count--rust' : ''}">${n}</span></a>`).join('')}
+        ${nav.map(([k, l, ic, href, n, rust]) => `<a href="${href}" title="${l}" aria-label="${l}${n ? `, ${n}` : ''}" ${k === active ? 'aria-current="page"' : ''}>${C.icon(ic)}<span>${l}</span><span class="count ${rust ? 'count--rust' : ''}">${n}</span></a>`).join('')}
       </nav>
       <div class="side__foot">
         <div class="side__user"><span class="av">${C.esc(me.initials)}</span><div><b>${C.esc(me.name)}</b><small>${C.esc(me.line)}</small></div></div>
-        <div class="side__tools">${C.themeButton()}<button class="theme-toggle" type="button" data-sheet>${C.icon('keyboard')}<span class="lbl">Shortcuts</span></button></div>
+        <div class="side__tools">${C.themeButton()}<button class="theme-toggle" type="button" data-sheet title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${C.icon('keyboard')}<span class="lbl">Shortcuts</span></button></div>
         <button type="button" class="btn-text" data-signout style="font-size:12px;font-weight:400;justify-self:start">Sign out</button>
       </div>`;
     document.getElementById('topbar').innerHTML = topbarHTML;
@@ -77,7 +77,8 @@
   // the service's address: js/config.js, or the local one while developing on localhost
   // (on localhost, localStorage 'canopy-analysis' can point at a service under test)
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  C.analysisUrl = ((LOCAL && localStorage.getItem('canopy-analysis')) || CFG.analysisUrl || (LOCAL ? 'http://localhost:7860' : '')).replace(/\/+$/, '');
+  const LOCAL_URL = LOCAL ? localStorage.getItem('canopy-analysis') || 'http://localhost:7860' : '';
+  C.analysisUrl = (LOCAL_URL || CFG.analysisUrl || '').replace(/\/+$/, '');
   const AUDIO_RE = /\.(wav|flac|mp3|ogg|m4a|aac|wma)$/i, IMAGE_RE = /\.(jpe?g|png|webp|bmp|tiff?)$/i;
   const LIMIT_MB = { audio: 200, image: 50 };
   const OTHER = { blank: 'Empty frame', human: 'Person', vehicle: 'Vehicle', noise: 'Noise only' };
@@ -100,7 +101,11 @@
   // The tunnel gets a new address each time the service restarts, so a page opened before that holds a dead one.
   // Read the address the site uses now. -> true if it changed
   const refreshAddress = async () => {
-    if (LOCAL) return false;
+    if (LOCAL) {      // no service on this computer: use the public one
+      const pub = (CFG.analysisUrl || '').replace(/\/+$/, '');
+      if (!pub || C.analysisUrl === pub) return false;
+      C.analysisUrl = pub; return true;
+    }
     try {
       const r = await fetch(`js/config.js?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       const m = r.ok && (await r.text()).match(/^\s*analysisUrl:\s*'(https:[^']+)'/m), url = m && m[1].replace(/\/+$/, '');
@@ -179,7 +184,8 @@
   C.openUpload = (siteId) => {
     const B = C.backend || {};
     let dlg = document.getElementById('upload-dlg');
-    if (!dlg) { dlg = document.createElement('div'); dlg.id = 'upload-dlg'; dlg.className = 'sheet'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Upload and analyse'); document.body.appendChild(dlg); }
+    if (!dlg) { dlg = document.createElement('div'); dlg.id = 'upload-dlg'; dlg.className = 'sheet'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Upload and analyse'); document.body.appendChild(dlg); }
+    const opener = document.activeElement;
     const site = siteId && siteId !== 'all' ? siteId : (B.profile && B.profile.region) || 'avalanche';
     const canAnalyse = !!C.analysisUrl;
     dlg.innerHTML = `<form class="sheet__card upform">
@@ -194,8 +200,17 @@
     </form>`;
     dlg.classList.add('open');
     const form = dlg.querySelector('form'), list = dlg.querySelector('.uplist');
-    dlg.querySelector('[data-close-upload]').onclick = () => dlg.classList.remove('open');
-    dlg.onclick = (e) => { if (e.target === dlg) dlg.classList.remove('open'); };
+    const close = () => { dlg.classList.remove('open'); if (opener && opener.focus) opener.focus(); };
+    dlg.querySelector('[data-close-upload]').onclick = close;
+    dlg.onclick = (e) => { if (e.target === dlg) close(); };
+    dlg.onkeydown = (e) => {      // keyboard users stay inside the dialog until they close it
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;
+      const all = [...dlg.querySelectorAll('select, input, button, a[href]')].filter((x) => !x.disabled && x.offsetParent), first = all[0], last = all[all.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    form.site.focus();
 
     form.onsubmit = async (e) => {
       e.preventDefault();

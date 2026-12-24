@@ -16,13 +16,15 @@
    A reviewer's decision and an out-of-area warning always stand. */
 (function (root) {
   const DAY = 86400000, MOMENT = 1800000, KNOWN_AT = 0.7, MAX = 0.99, CLEAR_LEAD = 0.3;
-  const species = (s) => { const w = (s || '').trim().toLowerCase().split(/\s+/); return w.length >= 2 ? `${w[0]} ${w[1]}` : null; };   // a genus alone is not enough
+  // BirdNET keeps the older genus for these doves, SpeciesNet uses the newer one
+  const SAME = { 'spilopelia chinensis': 'streptopelia chinensis', 'spilopelia senegalensis': 'streptopelia senegalensis' };
+  const species = (s) => { const w = (s || '').trim().toLowerCase().split(/\s+/), n = `${w[0]} ${w[1]}`; return w.length >= 2 ? SAME[n] || n : null; };   // a genus alone is not enough
   const weight = (f) => f.conf * (f.outOfArea ? .5 : 1) * (f.poor ? .75 : 1);
 
   /* files: [{id, kind: 'audio'|'image', site, sci, group, conf, at: ms or null, status, reviewed, outOfArea, poor}]
      -> {id: {partner, conf, status, gap, conflict?, winner?}}; winner is the id of the file that decides, or null */
   root.fuseSources = (files) => {
-    const usable = files.filter((f) => species(f.sci) && (f.status === 'known' || f.status === 'ambiguous')), out = {};
+    const usable = files.filter((f) => species(f.sci) && Number.isFinite(f.conf) && (f.status === 'known' || f.status === 'ambiguous')), out = {};
     const agree = (within) => { for (const f of usable) {
       if (out[f.id]) continue;
       const near = usable.filter((g) => g.kind !== f.kind && g.site === f.site && species(g.sci) === species(f.sci))

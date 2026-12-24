@@ -78,12 +78,17 @@ def canonical(label, extra_aliases=None):
     return n
 
 
+# One species, two scientific names in use: BirdNET keeps the older genus, SpeciesNet and iNaturalist the newer one.
+SAME_SPECIES = {'spilopelia chinensis': 'streptopelia chinensis', 'spilopelia senegalensis': 'streptopelia senegalensis'}
+
+
 def best_key(sci, common):
     """Canonical key from a model's scientific + common name: a known alias wins."""
     for name in (sci, common):
         if name and _norm(name) in ALIASES:
             return ALIASES[_norm(name)]
-    return _norm(sci) if sci else _norm(common)
+    key = _norm(sci) if sci else _norm(common)
+    return SAME_SPECIES.get(key, key)
 
 
 def load_alias_file(path):

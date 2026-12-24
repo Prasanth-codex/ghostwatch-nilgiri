@@ -58,7 +58,7 @@ Without these files the service still runs, on BirdNET, SpeciesNet and ResNet-50
 ```
 ml\.venv\Scripts\python -m unittest discover -s ml/tests -v
 ```
-65 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
+71 tests: label spellings, odd answer-key formats, missing/corrupt/empty/truncated files, paths that differ,
 friendly errors, the upload service, clustering, and real model runs on `ml/samples` (sample files are not in the repository). Sample result: images 9/9 correct (100% precision).
 
 ## Known gaps

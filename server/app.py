@@ -19,12 +19,17 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import traceback
+from collections import defaultdict, deque
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,7 +49,51 @@ engine = Engine(audio=os.environ.get('CANOPY_AUDIO', '1') != '0',
 model_lock = threading.Lock()  # the models are not thread-safe: one analysis at a time
 state = {'ready': False, 'error': None}
 
+# One laptop serves everyone: no visitor may send files faster than this, and a full queue says so instead of hanging.
+PER_MINUTE, MAX_WAITING = 40, 12
+recent, waiting = defaultdict(deque), [0]
+count_lock = threading.Lock()
+
 app = FastAPI(title='GhostWatch analysis', version=VERSION)
+
+
+@app.middleware('http')
+async def limits(request: Request, call_next):
+    if request.method == 'POST':
+        # refused before the body is read
+        size = request.headers.get('content-length', '')
+        if size.isdigit() and int(size) > (max(MAX_MB.values()) + 5) * 1024 * 1024:
+            return JSONResponse({'detail': f'the upload is larger than {max(MAX_MB.values())} MB'}, 413)
+    if request.method == 'POST' and request.url.path == '/analyze':
+        # the tunnel adds the visitor's address; it cannot be faked through the public link
+        who, now = request.headers.get('cf-connecting-ip') or (request.client.host if request.client else ''), time.monotonic()
+        with count_lock:
+            for k in [k for k, v in recent.items() if not v or now - v[-1] > 60]:
+                del recent[k]
+            seen = recent[who]
+            while seen and now - seen[0] > 60:
+                seen.popleft()
+            if len(seen) >= PER_MINUTE:
+                return JSONResponse({'detail': 'too many files in one minute; wait a moment and try again'}, 429)
+            if waiting[0] >= MAX_WAITING:
+                return JSONResponse({'detail': 'the service is busy with other files; try again in a minute'}, 503)
+            seen.append(now)
+            waiting[0] += 1
+        try:
+            return await call_next(request)
+        finally:
+            with count_lock:
+                waiting[0] -= 1
+    return await call_next(request)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(request: Request, e: RequestValidationError):
+    # the default reply repeats the input, which fails when that input is NaN
+    where = '; '.join(f"{'.'.join(str(x) for x in d['loc'] if x != 'body') or 'request'}: {d['msg']}" for d in e.errors()[:3])
+    return JSONResponse({'detail': where}, 422)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_origin_regex=r'https://(?:ghostwatch|canopy)-nilgiri(-[\w-]+)?\.vercel\.app',
                    allow_methods=['GET', 'POST'], allow_headers=['*'])
 
@@ -92,10 +141,12 @@ def analyze(file: UploadFile = File(...), lat: float = Form(OOTY[0]), lon: float
         when = parse_date(date.strip()) if date and date.strip() else None
     except ValueError:
         raise HTTPException(400, 'date must look like 2026-12-19')
+    if when and when > datetime.now() + timedelta(days=1):
+        raise HTTPException(400, 'the date is in the future')
 
     limit = MAX_MB[kind] * 1024 * 1024
     suffix = Path(name).suffix.lower()
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / f'upload{suffix}'
         size, sha = 0, hashlib.sha256()
         with open(path, 'wb') as out:
@@ -110,6 +161,8 @@ def analyze(file: UploadFile = File(...), lat: float = Form(OOTY[0]), lon: float
         if not state['ready'] and state['error']:
             raise HTTPException(503, f'models failed to load: {state["error"]}')
         recorded = taken_at(name, path if kind == 'image' else None)
+        if when is None and recorded:       # the season decides which birds to expect
+            when = datetime.fromisoformat(recorded)
         try:
             with model_lock:
                 result = engine.analyze(path, lat, lon, when, external=external, evidence=True)

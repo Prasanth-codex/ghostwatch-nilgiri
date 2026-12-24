@@ -122,6 +122,7 @@ def validate(G, p, J):
     y, seen = G.truth[c], G.hits[c] > 0
     lost = (y[:, :, 0] == 1) & (y[:, :, 3] == 0)
     raw_lost = seen[:, :, 0] & ~seen[:, :, 3]
+    twice = G.hits[c] > 1        # a stricter simple rule: present only if detected twice
     V = np.array([[verdict(seen[i, k, 0], seen[i, k, 3], J[s, k]) for k in range(G.shape[1])] for i, s in enumerate(c)])
     said = np.isin(V, ['genuine_loss', 'likely_loss'])
 
@@ -155,7 +156,7 @@ def validate(G, p, J):
     return {
         'presence': {'model': measures(y, p[c]), 'any_detection': float((seen == y).mean()), 'two_detections': float(((G.hits[c] > 1) == y).mean())},
         'by_wave': [{'wave': w_, 'model': float(((p[c][:, :, t] >= .5) == y[:, :, t]).mean()), 'raw': float((seen[:, :, t] == y[:, :, t]).mean())} for t, w_ in enumerate(WAVES)],
-        'loss': {'true': int(lost.sum()), 'model': pr(said), 'sure': pr(V == 'genuine_loss'), 'raw': pr(raw_lost), 'auc': measures(lost, J[c][:, :, 1, 0])['auc'],
+        'loss': {'true': int(lost.sum()), 'model': pr(said), 'sure': pr(V == 'genuine_loss'), 'raw': pr(raw_lost), 'two': pr(twice[:, :, 0] & ~twice[:, :, 3]), 'auc': measures(lost, J[c][:, :, 1, 0])['auc'],
                  'brier': measures(lost, J[c][:, :, 1, 0])['brier']},
         'gain': {'true': int(won.sum()), 'model_called': int(said_won.sum()), 'model_correct': int((said_won & won).sum()),
                  'raw_called': int(raw_won.sum()), 'raw_correct': int((raw_won & won).sum())},
@@ -245,7 +246,7 @@ def main(data=DATA, out=HERE / 'out', js=HERE.parent / 'js' / 'ghost-data.js', b
                            'raw_by_wave': raw.tolist()})
 
     # ---- which BLIND sites to visit
-    cost = G.site_table.audit_cost.to_numpy().astype(int)
+    cost = np.ceil(G.site_table.audit_cost.to_numpy()).astype(int)      # part units round up, so the budget always holds
     bits = visit_value(J)
     value = (bits * weight).sum(1)
     pick = [int(blind[i]) for i in choose_sites(cost[blind], region[blind], value[blind])]

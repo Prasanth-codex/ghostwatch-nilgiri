@@ -53,6 +53,12 @@
       "precision": 0.3917,
       "recall": 0.4653
     },
+    "two": {
+      "called": 139,
+      "correct": 71,
+      "precision": 0.5108,
+      "recall": 0.703
+    },
     "auc": 0.9395,
     "brier": 0.0689
   },

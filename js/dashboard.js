@@ -32,7 +32,7 @@ Canopy.ready.then(function () {
     if (st.species && o.sp !== st.species) return false;
     if (st.hour !== null && parseInt(o.time, 10) !== st.hour) return false;
     if (st.q) {
-      const s = C.sp(o.sp), hay = `${o.id} ${s.common} ${s.sci} ${D.SITES[o.site].name} ${o.cluster || ''} ${o.rec || ''}`.toLowerCase();
+      const s = C.sp(o.sp), hay = `${o.id} ${s.common} ${s.sci} ${D.SITES[o.site].name} ${o.cluster || ''} ${o.rec || ''} ${(D.REC[o.rec] || {}).recorder || ''} ${(D.FRAMES[o.frame] || {}).cam || ''} ${o.file || ''}`.toLowerCase();
       if (!hay.includes(st.q.toLowerCase())) return false;
     }
     return true;
@@ -97,8 +97,8 @@ Canopy.ready.then(function () {
     $('#results-sub').textContent = 'newest first';
     if (!rows.length) {
       const siteName = st.site !== 'all' ? D.SITES[st.site].name : null;
-      $('#idtable').innerHTML = `<tbody><tr><td colspan="5" style="cursor:default;background:none;padding:14px 0"><div class="empty"><p>${siteName && !D.OBS.some((o) => o.site === st.site) ? `No recordings from ${siteName} yet. Upload a batch or sync a recorder.` : 'Nothing matches these filters. Widen the date range or clear a filter.'}</p><div class="row"><button class="btn btn--sm" type="button" data-clear-all>Clear filters</button>${siteName ? `<button class="btn btn--sm" type="button" data-upload="${st.site}">${C.icon('upload')}Upload batch</button>` : ''}</div></div></td></tr></tbody>`;
-      $('#idtable [data-clear-all]').onclick = () => set({ site: 'all', modality: 'both', status: null, cluster: null, species: null, hour: null, q: '' });
+      $('#idtable').innerHTML = `<tbody><tr><td colspan="5" style="cursor:default;background:none;padding:14px 0"><div class="empty"><p>${siteName && !D.OBS.some((o) => o.site === st.site) ? `No recordings from ${siteName} yet. Upload a batch or sync a recorder.` : 'Nothing matches these filters or this search. Clear them to see everything.'}</p><div class="row"><button class="btn btn--sm" type="button" data-clear-all>Clear filters</button>${siteName ? `<button class="btn btn--sm" type="button" data-upload="${st.site}">${C.icon('upload')}Upload batch</button>` : ''}</div></div></td></tr></tbody>`;
+      $('#idtable [data-clear-all]').onclick = () => { $('#f-q').value = ''; set({ site: 'all', modality: 'both', status: null, cluster: null, species: null, hour: null, q: '' }); };
       $('#tbl-count').textContent = '';
       return;
     }
@@ -302,8 +302,9 @@ Canopy.ready.then(function () {
   menu.querySelectorAll('[data-export]').forEach((b) => (b.onclick = () => {
     menu.classList.remove('open');
     if (b.dataset.export === 'csv') {
-      const head = ['rank', 'id', 'likely_group', 'novelty', 'times_heard', 'sites', 'ecological_fit', 'status', 'reviewer', 'reason'];
-      const rows = D.QUEUE.filter((q) => st.site === 'all' || q.siteIds.includes(st.site)).map((q, i) => [i + 1, q.id, q.group, q.novelty ?? '', q.heard, q.sites, q.fit, queueOverride[q.id] || q.status, q.who ? q.who[1] : '', q.reason]);
+      const head = ['rank', 'id', 'likely_group', 'novelty', 'times_heard', 'sites', 'ecological_fit', 'status', 'reviewer', 'reason', 'source'];
+      const source = D.POINTS ? 'uploaded files' : 'SAMPLE SEASON (invented example data)';
+      const rows = D.QUEUE.filter((q) => (st.site === 'all' || q.siteIds.includes(st.site)) && !['Confirmed', 'Dismissed'].includes(queueOverride[q.id] || q.status)).map((q, i) => [i + 1, q.id, q.group, q.novelty ?? '', q.heard, q.sites, q.fit, queueOverride[q.id] || q.status, q.who ? q.who[1] : '', q.reason, source]);
       const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `ghostwatch-investigation-priorities-${D.POINTS ? new Date().toISOString().slice(0, 10) : '2026-12-19'}.csv`; a.click();
       C.toast(`Exported ${rows.length} rows as CSV`);
